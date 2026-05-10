@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PRICE_ALERT_SCHEDULE = exports.NEWS_CACHE_TTL_MINUTES = exports.APP_REGION = exports.KIS_APP_SECRET = exports.KIS_APP_KEY = exports.NAVER_NEWS_CLIENT_SECRET = exports.NAVER_NEWS_CLIENT_ID = void 0;
+const params_1 = require("firebase-functions/params");
+exports.NAVER_NEWS_CLIENT_ID = (0, params_1.defineSecret)("NAVER_NEWS_CLIENT_ID");
+exports.NAVER_NEWS_CLIENT_SECRET = (0, params_1.defineSecret)("NAVER_NEWS_CLIENT_SECRET");
+exports.KIS_APP_KEY = (0, params_1.defineSecret)("KIS_APP_KEY");
+exports.KIS_APP_SECRET = (0, params_1.defineSecret)("KIS_APP_SECRET");
+exports.APP_REGION = "asia-northeast3";
+exports.NEWS_CACHE_TTL_MINUTES = 10;
+exports.PRICE_ALERT_SCHEDULE = "every 30 minutes";

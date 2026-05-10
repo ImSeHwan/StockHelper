@@ -1,0 +1,17 @@
+# Secrets
+Secret.md
+.env
+.env.*
+
+# Firebase local state
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Node
+node_modules/
+
+# macOS
+.DS_Store
+
