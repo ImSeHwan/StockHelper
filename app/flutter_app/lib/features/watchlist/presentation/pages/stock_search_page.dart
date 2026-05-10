@@ -131,7 +131,7 @@ class _StockSearchPageState extends State<StockSearchPage> {
     return '"$_searchedQuery" 검색 결과 ${_results.length}건';
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(double bottomSafeArea) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -145,7 +145,7 @@ class _StockSearchPageState extends State<StockSearchPage> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + bottomSafeArea),
       itemCount: _results.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
@@ -162,6 +162,8 @@ class _StockSearchPageState extends State<StockSearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('종목 검색'),
@@ -215,7 +217,7 @@ class _StockSearchPageState extends State<StockSearchPage> {
             ),
           ),
           const SizedBox(height: 8),
-          Expanded(child: _buildBody()),
+          Expanded(child: _buildBody(bottomSafeArea)),
         ],
       ),
     );

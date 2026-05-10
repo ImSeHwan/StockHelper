@@ -56,6 +56,8 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('종목레이더'),
@@ -100,7 +102,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomSafeArea),
               children: [
                 Text(
                   '로그인 연결 성공',

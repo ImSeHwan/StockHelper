@@ -16,12 +16,14 @@ class BootstrapStatusScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomSafeArea),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -90,4 +92,3 @@ class BootstrapStatusScaffold extends StatelessWidget {
     );
   }
 }
-
