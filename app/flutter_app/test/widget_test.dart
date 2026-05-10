@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_app/main.dart';
+import 'package:flutter_app/app/stock_helper_app.dart';
 
 void main() {
   testWidgets('shows firebase bootstrap status when Firebase is not ready',

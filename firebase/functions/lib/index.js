@@ -1,8 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.upsertCurrentUserWatchlistItem = exports.updateCurrentUserAlertSettings = exports.listCurrentUserWatchlist = exports.getCurrentUserAlertSettings = exports.ensureCurrentUserProfile = exports.deleteCurrentUserWatchlistItem = exports.runPriceAlertSweep = exports.getStockNews = void 0;
+exports.upsertCurrentUserWatchlistItem = exports.updateCurrentUserAlertSettings = exports.listCurrentUserWatchlist = exports.getCurrentUserAlertSettings = exports.ensureCurrentUserProfile = exports.deleteCurrentUserWatchlistItem = exports.runPriceAlertSweep = exports.searchStocks = exports.getStockNews = void 0;
 var getStockNews_1 = require("./features/news/handlers/getStockNews");
 Object.defineProperty(exports, "getStockNews", { enumerable: true, get: function () { return getStockNews_1.getStockNews; } });
+var searchStocks_1 = require("./features/search/handlers/searchStocks");
+Object.defineProperty(exports, "searchStocks", { enumerable: true, get: function () { return searchStocks_1.searchStocks; } });
 var runPriceAlertSweep_1 = require("./features/alerts/jobs/runPriceAlertSweep");
 Object.defineProperty(exports, "runPriceAlertSweep", { enumerable: true, get: function () { return runPriceAlertSweep_1.runPriceAlertSweep; } });
 var watchlistHandlers_1 = require("./features/watchlist/handlers/watchlistHandlers");
