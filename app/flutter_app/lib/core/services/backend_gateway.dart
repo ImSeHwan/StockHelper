@@ -23,6 +23,19 @@ class BackendGateway {
     return _stringMap(result.data);
   }
 
+  Future<Map<String, dynamic>> updateCurrentUserAlertSettings({
+    required double riseThresholdPercent,
+    required double dropThresholdPercent,
+    required bool notificationsEnabled,
+  }) async {
+    final result = await _functions.httpsCallable('updateCurrentUserAlertSettings').call({
+      'riseThresholdPercent': riseThresholdPercent,
+      'dropThresholdPercent': dropThresholdPercent,
+      'notificationsEnabled': notificationsEnabled,
+    });
+    return _stringMap(result.data);
+  }
+
   Future<List<WatchlistItemViewData>> listCurrentUserWatchlist() async {
     final result = await _functions.httpsCallable('listCurrentUserWatchlist').call();
     return _watchlistItems(result.data);

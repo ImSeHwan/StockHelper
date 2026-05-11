@@ -10,6 +10,7 @@ import '../../../core/services/push_token_service.dart';
 import '../../bootstrap/presentation/bootstrap_status_scaffold.dart';
 import '../../watchlist/presentation/pages/stock_search_page.dart';
 import '../../watchlist/presentation/widgets/watchlist_section.dart';
+import 'widgets/alert_settings_card.dart';
 import 'widgets/info_card.dart';
 import 'widgets/next_step_card.dart';
 
@@ -29,6 +30,9 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
       _backendGateway.listCurrentUserWatchlist();
   late Future<Map<String, dynamic>> _alertSettingsFuture =
       _backendGateway.getCurrentUserAlertSettings();
+  Map<String, dynamic>? _alertSettings;
+  String? _alertSettingsErrorText;
+  bool _isSavingAlertSettings = false;
 
   @override
   void initState() {
@@ -41,6 +45,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
     setState(() {
       _watchlistFuture = _backendGateway.listCurrentUserWatchlist();
       _alertSettingsFuture = _backendGateway.getCurrentUserAlertSettings();
+      _alertSettingsErrorText = null;
     });
     await Future.wait([
       _watchlistFuture,
@@ -69,6 +74,58 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
 
     await _backendGateway.upsertWatchlistItem(request);
     await _refresh();
+  }
+
+  Future<void> _openAlertSettingsEditor() async {
+    final currentSettings = _alertSettings;
+    if (currentSettings == null) {
+      return;
+    }
+
+    final result = await showModalBottomSheet<AlertSettingsFormResult>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => AlertSettingsFormSheet(initialSettings: currentSettings),
+    );
+
+    if (result == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _isSavingAlertSettings = true;
+      _alertSettingsErrorText = null;
+    });
+
+    try {
+      final updated = await _backendGateway.updateCurrentUserAlertSettings(
+        riseThresholdPercent: result.riseThresholdPercent,
+        dropThresholdPercent: result.dropThresholdPercent,
+        notificationsEnabled: result.notificationsEnabled,
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _alertSettings = updated;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _alertSettingsErrorText = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSavingAlertSettings = false;
+        });
+      }
+    }
   }
 
   @override
@@ -149,11 +206,20 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
           FutureBuilder<Map<String, dynamic>>(
             future: _alertSettingsFuture,
             builder: (context, alertSnapshot) {
-              return InfoCard(
-                title: '알림 설정',
-                description: '알림 설정은 홈 진입 후 별도로 불러옵니다.',
-                content: _buildAlertSettingsContent(alertSnapshot),
-                accentColor: const Color(0xFF5F7C28),
+              if (alertSnapshot.connectionState == ConnectionState.done &&
+                  alertSnapshot.hasData &&
+                  _alertSettings == null) {
+                _alertSettings = alertSnapshot.data;
+              }
+
+              return AlertSettingsCard(
+                settings: _alertSettings ?? alertSnapshot.data,
+                isLoading: alertSnapshot.connectionState == ConnectionState.waiting &&
+                    _alertSettings == null,
+                isSaving: _isSavingAlertSettings,
+                errorText: _alertSettingsErrorText ??
+                    (alertSnapshot.hasError ? alertSnapshot.error.toString() : null),
+                onEdit: _openAlertSettingsEditor,
               );
             },
           ),
@@ -182,20 +248,6 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
       'email': widget.user.email ?? 'null',
       'displayName': widget.user.displayName ?? 'null',
     };
-  }
-
-  Map<String, dynamic> _buildAlertSettingsContent(
-    AsyncSnapshot<Map<String, dynamic>> snapshot,
-  ) {
-    if (snapshot.connectionState == ConnectionState.waiting) {
-      return const {'status': '불러오는 중...'};
-    }
-
-    if (snapshot.hasError) {
-      return {'status': '로드 실패', 'detail': snapshot.error.toString()};
-    }
-
-    return snapshot.data ?? const {'status': '데이터 없음'};
   }
 }
 

@@ -75,18 +75,7 @@ export const runPriceAlertSweep = onSchedule(
       return;
     }
 
-    const quoteEntries = await Promise.all(
-      stockSymbols.map(async (stockSymbol) => {
-        const quote = await fetchDomesticQuotePrice({
-          appKey: KIS_APP_KEY.value(),
-          appSecret: KIS_APP_SECRET.value(),
-          stockSymbol,
-        });
-
-        return [stockSymbol, quote] as const;
-      }),
-    );
-    const quotes = new Map(quoteEntries);
+    const quotes = await fetchQuotesBySymbol(stockSymbols);
     const settingsCache = new Map<string, UserAlertSettings>();
     let processedCount = 0;
     let triggeredCount = 0;
@@ -136,6 +125,8 @@ export const runPriceAlertSweep = onSchedule(
           : item.data.lastDropAlertTriggeredAt,
       });
 
+      const pendingNotifications: Array<ReturnType<typeof sendPriceAlertNotification>> = [];
+
       if (settings.notificationsEnabled) {
         if (shouldTriggerRise) {
           const eventRef = addAlertEvent(batch, item.uid, {
@@ -146,14 +137,17 @@ export const runPriceAlertSweep = onSchedule(
             thresholdPercent: settings.riseThresholdPercent,
             triggeredAt: quote.asOf,
           });
-          await sendPriceAlertNotification(item.uid, {
-            stockName: item.data.stockName,
-            stockSymbol: item.data.stockSymbol,
-            direction: "rise",
-            triggerPrice: currentPrice,
-            thresholdPercent: settings.riseThresholdPercent,
-            eventRefPath: eventRef.path,
-          });
+          pendingNotifications.push(
+            sendPriceAlertNotification(item.uid, {
+              stockName: item.data.stockName,
+              stockSymbol: item.data.stockSymbol,
+              direction: "rise",
+              triggerPrice: currentPrice,
+              referencePrice: nextLowest,
+              thresholdPercent: settings.riseThresholdPercent,
+              eventRefPath: eventRef.path,
+            }),
+          );
           triggeredCount += 1;
         }
 
@@ -166,19 +160,27 @@ export const runPriceAlertSweep = onSchedule(
             thresholdPercent: settings.dropThresholdPercent,
             triggeredAt: quote.asOf,
           });
-          await sendPriceAlertNotification(item.uid, {
-            stockName: item.data.stockName,
-            stockSymbol: item.data.stockSymbol,
-            direction: "drop",
-            triggerPrice: currentPrice,
-            thresholdPercent: settings.dropThresholdPercent,
-            eventRefPath: eventRef.path,
-          });
+          pendingNotifications.push(
+            sendPriceAlertNotification(item.uid, {
+              stockName: item.data.stockName,
+              stockSymbol: item.data.stockSymbol,
+              direction: "drop",
+              triggerPrice: currentPrice,
+              referencePrice: nextHighest,
+              thresholdPercent: settings.dropThresholdPercent,
+              eventRefPath: eventRef.path,
+            }),
+          );
           triggeredCount += 1;
         }
       }
 
       await batch.commit();
+
+      if (pendingNotifications.length > 0) {
+        await Promise.allSettled(pendingNotifications);
+      }
+
       processedCount += 1;
     }
 
@@ -211,6 +213,37 @@ async function getUserAlertSettings(
 
   cache.set(uid, settings);
   return settings;
+}
+
+async function fetchQuotesBySymbol(
+  stockSymbols: string[],
+): Promise<Map<string, Awaited<ReturnType<typeof fetchDomesticQuotePrice>>>> {
+  const quoteEntries = await Promise.all(
+    stockSymbols.map(async (stockSymbol) => {
+      try {
+        const quote = await fetchDomesticQuotePrice({
+          appKey: KIS_APP_KEY.value(),
+          appSecret: KIS_APP_SECRET.value(),
+          stockSymbol,
+        });
+
+        return [stockSymbol, quote] as const;
+      } catch (error) {
+        logger.warn("runPriceAlertSweep quote fetch failed", {
+          stockSymbol,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return null;
+      }
+    }),
+  );
+
+  return new Map(
+    quoteEntries.filter(
+      (entry): entry is readonly [string, Awaited<ReturnType<typeof fetchDomesticQuotePrice>>] =>
+        entry !== null,
+    ),
+  );
 }
 
 function deriveLowestPrice(
@@ -313,6 +346,7 @@ async function sendPriceAlertNotification(
     stockSymbol: string;
     direction: "rise" | "drop";
     triggerPrice: number;
+    referencePrice: number | null;
     thresholdPercent: number;
     eventRefPath: string;
   },
@@ -327,13 +361,13 @@ async function sendPriceAlertNotification(
   }
 
   const directionText = input.direction === "rise" ? "상승" : "하락";
+  const title = `${input.stockName} ${directionText} 알림`;
+  const body = buildNotificationBody(input);
   const response = await messaging.sendEachForMulticast({
     tokens,
     notification: {
-      title: `${input.stockName} ${directionText} 알림`,
-      body:
-        `${input.stockName}(${input.stockSymbol}) ` +
-        `${formatPrice(input.triggerPrice)} / 기준 ${input.thresholdPercent.toFixed(0)}% ${directionText}`,
+      title,
+      body,
     },
     data: {
       stockSymbol: input.stockSymbol,
@@ -358,4 +392,40 @@ async function sendPriceAlertNotification(
 
 function formatPrice(value: number): string {
   return `${Math.round(value).toLocaleString("ko-KR")}원`;
+}
+
+function buildNotificationBody(input: {
+  stockName: string;
+  stockSymbol: string;
+  direction: "rise" | "drop";
+  triggerPrice: number;
+  referencePrice: number | null;
+  thresholdPercent: number;
+}): string {
+  const stockLabel = `${input.stockName}(${input.stockSymbol})`;
+  const currentPriceText = formatPrice(input.triggerPrice);
+  const thresholdText = `${trimPercent(input.thresholdPercent)}%`;
+
+  if (input.referencePrice === null || input.referencePrice <= 0) {
+    return `${stockLabel} 현재가 ${currentPriceText}입니다.`;
+  }
+
+  const referencePriceText = formatPrice(input.referencePrice);
+
+  if (input.direction === "rise") {
+    return (
+      `${stockLabel} 등록 후 최저가 ${referencePriceText} 대비 ` +
+      `${thresholdText} 이상 상승해 현재 ${currentPriceText}입니다.`
+    );
+  }
+
+  return (
+    `${stockLabel} 보유 후 최고가 ${referencePriceText} 대비 ` +
+    `${thresholdText} 이상 하락해 현재 ${currentPriceText}입니다.`
+  );
+}
+
+function trimPercent(value: number): string {
+  const fixed = value.toFixed(2);
+  return fixed.replace(/\.?0+$/, "");
 }

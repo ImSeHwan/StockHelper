@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app/stock_helper_app.dart';
+import 'core/services/push_token_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,6 +12,7 @@ void main() async {
 
   try {
     await Firebase.initializeApp();
+    await PushTokenService().initializeForegroundNotifications();
     firebaseReady = true;
   } catch (error) {
     firebaseError = error.toString();
@@ -23,4 +25,3 @@ void main() async {
     ),
   );
 }
-

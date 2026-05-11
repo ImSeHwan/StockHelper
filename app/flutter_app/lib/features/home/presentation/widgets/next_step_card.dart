@@ -21,7 +21,7 @@ class NextStepCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '다음 구현 준비 완료',
+              '다음 단계 진행 중',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -29,7 +29,7 @@ class NextStepCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '이제 관심종목 상세, 알림 퍼센트 수정, 뉴스/현재가 조회 화면을 이어붙이면 됩니다.',
+              '현재는 가격 감시와 푸시 경로가 연결된 상태입니다. 다음으로는 스케줄 실운영 검증, 푸시 실수신 확인, 종목 상세 화면을 이어가면 됩니다.',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: const Color(0xFFE3F2EE),
                   ),
@@ -39,16 +39,9 @@ class NextStepCard extends StatelessWidget {
               spacing: 12,
               runSpacing: 12,
               children: [
-                Chip(
-                  label: const Text('관심종목 상세 연결'),
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
-                  labelStyle: const TextStyle(color: Colors.white),
-                ),
-                Chip(
-                  label: const Text('알림 설정 수정'),
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
-                  labelStyle: const TextStyle(color: Colors.white),
-                ),
+                const _NextStepTag(label: '스케줄 검증'),
+                const _NextStepTag(label: '푸시 실수신 확인'),
+                const _NextStepTag(label: '종목 상세 연결'),
                 ActionChip(
                   label: const Text('로그아웃'),
                   onPressed: onSignOut,
@@ -62,3 +55,45 @@ class NextStepCard extends StatelessWidget {
   }
 }
 
+class _NextStepTag extends StatelessWidget {
+  const _NextStepTag({
+    required this.label,
+  });
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.22),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Color(0xFF7EF0C0),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}

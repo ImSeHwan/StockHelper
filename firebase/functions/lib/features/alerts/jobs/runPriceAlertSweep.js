@@ -47,15 +47,7 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
     if (stockSymbols.length === 0) {
         return;
     }
-    const quoteEntries = await Promise.all(stockSymbols.map(async (stockSymbol) => {
-        const quote = await (0, kisClient_1.fetchDomesticQuotePrice)({
-            appKey: env_1.KIS_APP_KEY.value(),
-            appSecret: env_1.KIS_APP_SECRET.value(),
-            stockSymbol,
-        });
-        return [stockSymbol, quote];
-    }));
-    const quotes = new Map(quoteEntries);
+    const quotes = await fetchQuotesBySymbol(stockSymbols);
     const settingsCache = new Map();
     let processedCount = 0;
     let triggeredCount = 0;
@@ -93,6 +85,7 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
                 ? quote.asOf
                 : item.data.lastDropAlertTriggeredAt,
         });
+        const pendingNotifications = [];
         if (settings.notificationsEnabled) {
             if (shouldTriggerRise) {
                 const eventRef = addAlertEvent(batch, item.uid, {
@@ -103,14 +96,15 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
                     thresholdPercent: settings.riseThresholdPercent,
                     triggeredAt: quote.asOf,
                 });
-                await sendPriceAlertNotification(item.uid, {
+                pendingNotifications.push(sendPriceAlertNotification(item.uid, {
                     stockName: item.data.stockName,
                     stockSymbol: item.data.stockSymbol,
                     direction: "rise",
                     triggerPrice: currentPrice,
+                    referencePrice: nextLowest,
                     thresholdPercent: settings.riseThresholdPercent,
                     eventRefPath: eventRef.path,
-                });
+                }));
                 triggeredCount += 1;
             }
             if (shouldTriggerDrop) {
@@ -122,18 +116,22 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
                     thresholdPercent: settings.dropThresholdPercent,
                     triggeredAt: quote.asOf,
                 });
-                await sendPriceAlertNotification(item.uid, {
+                pendingNotifications.push(sendPriceAlertNotification(item.uid, {
                     stockName: item.data.stockName,
                     stockSymbol: item.data.stockSymbol,
                     direction: "drop",
                     triggerPrice: currentPrice,
+                    referencePrice: nextHighest,
                     thresholdPercent: settings.dropThresholdPercent,
                     eventRefPath: eventRef.path,
-                });
+                }));
                 triggeredCount += 1;
             }
         }
         await batch.commit();
+        if (pendingNotifications.length > 0) {
+            await Promise.allSettled(pendingNotifications);
+        }
         processedCount += 1;
     }
     logger_1.logger.info("runPriceAlertSweep completed", {
@@ -158,6 +156,26 @@ async function getUserAlertSettings(uid, cache) {
         };
     cache.set(uid, settings);
     return settings;
+}
+async function fetchQuotesBySymbol(stockSymbols) {
+    const quoteEntries = await Promise.all(stockSymbols.map(async (stockSymbol) => {
+        try {
+            const quote = await (0, kisClient_1.fetchDomesticQuotePrice)({
+                appKey: env_1.KIS_APP_KEY.value(),
+                appSecret: env_1.KIS_APP_SECRET.value(),
+                stockSymbol,
+            });
+            return [stockSymbol, quote];
+        }
+        catch (error) {
+            logger_1.logger.warn("runPriceAlertSweep quote fetch failed", {
+                stockSymbol,
+                error: error instanceof Error ? error.message : "unknown",
+            });
+            return null;
+        }
+    }));
+    return new Map(quoteEntries.filter((entry) => entry !== null));
 }
 function deriveLowestPrice(existingLowest, currentPrice) {
     if (existingLowest === null || existingLowest <= 0) {
@@ -217,12 +235,13 @@ async function sendPriceAlertNotification(uid, input) {
         return;
     }
     const directionText = input.direction === "rise" ? "상승" : "하락";
+    const title = `${input.stockName} ${directionText} 알림`;
+    const body = buildNotificationBody(input);
     const response = await admin_1.messaging.sendEachForMulticast({
         tokens,
         notification: {
-            title: `${input.stockName} ${directionText} 알림`,
-            body: `${input.stockName}(${input.stockSymbol}) ` +
-                `${formatPrice(input.triggerPrice)} / 기준 ${input.thresholdPercent.toFixed(0)}% ${directionText}`,
+            title,
+            body,
         },
         data: {
             stockSymbol: input.stockSymbol,
@@ -244,4 +263,23 @@ async function sendPriceAlertNotification(uid, input) {
 }
 function formatPrice(value) {
     return `${Math.round(value).toLocaleString("ko-KR")}원`;
+}
+function buildNotificationBody(input) {
+    const stockLabel = `${input.stockName}(${input.stockSymbol})`;
+    const currentPriceText = formatPrice(input.triggerPrice);
+    const thresholdText = `${trimPercent(input.thresholdPercent)}%`;
+    if (input.referencePrice === null || input.referencePrice <= 0) {
+        return `${stockLabel} 현재가 ${currentPriceText}입니다.`;
+    }
+    const referencePriceText = formatPrice(input.referencePrice);
+    if (input.direction === "rise") {
+        return (`${stockLabel} 등록 후 최저가 ${referencePriceText} 대비 ` +
+            `${thresholdText} 이상 상승해 현재 ${currentPriceText}입니다.`);
+    }
+    return (`${stockLabel} 보유 후 최고가 ${referencePriceText} 대비 ` +
+        `${thresholdText} 이상 하락해 현재 ${currentPriceText}입니다.`);
+}
+function trimPercent(value) {
+    const fixed = value.toFixed(2);
+    return fixed.replace(/\.?0+$/, "");
 }
