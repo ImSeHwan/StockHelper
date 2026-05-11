@@ -1,14 +1,126 @@
+import { AppError } from "../../core/errors/appError";
+
 export interface QuotePriceResult {
   stockSymbol: string;
   currentPrice: number;
   asOf: string;
 }
 
-export async function fetchDomesticQuotePrice(_input: {
+interface AccessTokenResponse {
+  access_token?: string;
+  expires_in?: number | string;
+}
+
+interface QuoteResponse {
+  rt_cd?: string;
+  msg_cd?: string;
+  msg1?: string;
+  output?: {
+    stck_prpr?: string;
+  };
+}
+
+const KIS_BASE_URL = "https://openapi.koreainvestment.com:9443";
+const TOKEN_REFRESH_BUFFER_MS = 60 * 1000;
+
+let tokenCache:
+  | {
+      accessToken: string;
+      expiresAt: number;
+    }
+  | null = null;
+
+export async function fetchDomesticQuotePrice(input: {
   appKey: string;
   appSecret: string;
   stockSymbol: string;
 }): Promise<QuotePriceResult> {
-  throw new Error("KIS quote client is not implemented yet.");
+  const stockSymbol = input.stockSymbol.trim();
+  if (!stockSymbol) {
+    throw new AppError("stockSymbol is required.", "invalid-stock-symbol", 400);
+  }
+
+  const accessToken = await getAccessToken(input.appKey, input.appSecret);
+  const url = new URL(`${KIS_BASE_URL}/uapi/domestic-stock/v1/quotations/inquire-price`);
+  url.searchParams.set("FID_COND_MRKT_DIV_CODE", "J");
+  url.searchParams.set("FID_INPUT_ISCD", stockSymbol);
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      appkey: input.appKey,
+      appsecret: input.appSecret,
+      tr_id: "FHKST01010100",
+      custtype: "P",
+    },
+  });
+
+  const data = (await response.json()) as QuoteResponse;
+  if (!response.ok || data.rt_cd === "1") {
+    throw new AppError(
+      data.msg1 ?? "Failed to fetch domestic quote price from KIS.",
+      data.msg_cd ?? "kis-quote-failed",
+      response.status || 500,
+    );
+  }
+
+  const currentPrice = Number(data.output?.stck_prpr);
+  if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+    throw new AppError(
+      "KIS quote response did not contain a valid current price.",
+      "kis-invalid-quote-response",
+      502,
+    );
+  }
+
+  return {
+    stockSymbol,
+    currentPrice,
+    asOf: new Date().toISOString(),
+  };
 }
 
+async function getAccessToken(appKey: string, appSecret: string): Promise<string> {
+  if (
+    tokenCache !== null &&
+    tokenCache.expiresAt - TOKEN_REFRESH_BUFFER_MS > Date.now()
+  ) {
+    return tokenCache.accessToken;
+  }
+
+  const response = await fetch(`${KIS_BASE_URL}/oauth2/tokenP`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      grant_type: "client_credentials",
+      appkey: appKey,
+      appsecret: appSecret,
+    }),
+  });
+
+  const data = (await response.json()) as AccessTokenResponse & QuoteResponse;
+  if (!response.ok || !data.access_token) {
+    throw new AppError(
+      data.msg1 ?? "Failed to issue KIS access token.",
+      data.msg_cd ?? "kis-token-failed",
+      response.status || 500,
+    );
+  }
+
+  const expiresInSeconds = Number(data.expires_in);
+  const expiresAt =
+    Date.now() +
+    (Number.isFinite(expiresInSeconds) && expiresInSeconds > 0
+      ? expiresInSeconds * 1000
+      : 0);
+
+  tokenCache = {
+    accessToken: data.access_token,
+    expiresAt,
+  };
+
+  return data.access_token;
+}

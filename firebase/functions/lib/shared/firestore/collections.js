@@ -5,6 +5,9 @@ exports.userDoc = userDoc;
 exports.watchlistDoc = watchlistDoc;
 exports.watchlistCollection = watchlistCollection;
 exports.userAlertSettingsDoc = userAlertSettingsDoc;
+exports.alertEventsCollection = alertEventsCollection;
+exports.deviceTokensCollection = deviceTokensCollection;
+exports.deviceTokenDoc = deviceTokenDoc;
 const admin_1 = require("./admin");
 exports.COLLECTIONS = {
     users: "users",
@@ -34,4 +37,22 @@ function watchlistCollection(uid) {
 }
 function userAlertSettingsDoc(uid) {
     return admin_1.db.collection(exports.COLLECTIONS.userAlertSettings).doc(uid);
+}
+function alertEventsCollection(uid) {
+    return admin_1.db
+        .collection(exports.COLLECTIONS.alertEvents)
+        .doc(uid)
+        .collection("events");
+}
+function deviceTokensCollection(uid) {
+    return admin_1.db
+        .collection(exports.COLLECTIONS.deviceTokens)
+        .doc(uid)
+        .collection(exports.COLLECTIONS.deviceTokenItems);
+}
+function deviceTokenDoc(uid, token) {
+    return deviceTokensCollection(uid).doc(encodeTokenDocId(token));
+}
+function encodeTokenDocId(token) {
+    return Buffer.from(token, "utf8").toString("base64url");
 }

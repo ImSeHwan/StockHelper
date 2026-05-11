@@ -34,3 +34,24 @@ export function userAlertSettingsDoc(uid: string) {
   return db.collection(COLLECTIONS.userAlertSettings).doc(uid);
 }
 
+export function alertEventsCollection(uid: string) {
+  return db
+    .collection(COLLECTIONS.alertEvents)
+    .doc(uid)
+    .collection("events");
+}
+
+export function deviceTokensCollection(uid: string) {
+  return db
+    .collection(COLLECTIONS.deviceTokens)
+    .doc(uid)
+    .collection(COLLECTIONS.deviceTokenItems);
+}
+
+export function deviceTokenDoc(uid: string, token: string) {
+  return deviceTokensCollection(uid).doc(encodeTokenDocId(token));
+}
+
+function encodeTokenDocId(token: string): string {
+  return Buffer.from(token, "utf8").toString("base64url");
+}

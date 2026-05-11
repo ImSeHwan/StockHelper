@@ -11,12 +11,24 @@ async function ensureUserProfile(request) {
     const snapshot = await docRef.get();
     const now = new Date().toISOString();
     const existing = snapshot.data();
-    const profile = {
+    const nextProfile = {
         email: auth.token.email ?? existing?.email ?? null,
         displayName: auth.token.name ?? existing?.displayName ?? null,
         createdAt: existing?.createdAt ?? now,
-        lastLoginAt: now,
     };
-    await docRef.set(profile, { merge: true });
-    return profile;
+    if (!existing) {
+        await docRef.set(nextProfile, { merge: true });
+        return nextProfile;
+    }
+    const hasChanges = existing.email !== nextProfile.email ||
+        existing.displayName !== nextProfile.displayName ||
+        existing.createdAt !== nextProfile.createdAt;
+    if (hasChanges) {
+        await docRef.set(nextProfile, { merge: true });
+    }
+    return {
+        email: nextProfile.email,
+        displayName: nextProfile.displayName,
+        createdAt: nextProfile.createdAt,
+    };
 }

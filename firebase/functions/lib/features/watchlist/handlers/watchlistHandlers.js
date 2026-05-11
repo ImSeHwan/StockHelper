@@ -1,10 +1,11 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateCurrentUserAlertSettings = exports.getCurrentUserAlertSettings = exports.deleteCurrentUserWatchlistItem = exports.upsertCurrentUserWatchlistItem = exports.listCurrentUserWatchlist = exports.ensureCurrentUserProfile = void 0;
+exports.updateCurrentUserAlertSettings = exports.registerCurrentDeviceToken = exports.getCurrentUserAlertSettings = exports.deleteCurrentUserWatchlistItem = exports.upsertCurrentUserWatchlistItem = exports.listCurrentUserWatchlistWithQuotes = exports.listCurrentUserWatchlist = exports.ensureCurrentUserProfile = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const env_1 = require("../../../config/env");
 const logger_1 = require("../../../core/logger/logger");
 const userProfileRepository_1 = require("../data/userProfileRepository");
+const deviceTokenRepository_1 = require("../data/deviceTokenRepository");
 const watchlistRepository_1 = require("../data/watchlistRepository");
 const userAlertSettingsRepository_1 = require("../data/userAlertSettingsRepository");
 function requireUid(uid) {
@@ -26,6 +27,11 @@ exports.ensureCurrentUserProfile = (0, https_1.onCall)({ region: env_1.APP_REGIO
 });
 exports.listCurrentUserWatchlist = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
+    return (0, watchlistRepository_1.listWatchlistItems)(uid);
+});
+exports.listCurrentUserWatchlistWithQuotes = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
+    const uid = requireUid(request.auth?.uid);
+    logger_1.logger.info("listCurrentUserWatchlistWithQuotes uses stored watchlist prices", { uid });
     return (0, watchlistRepository_1.listWatchlistItems)(uid);
 });
 exports.upsertCurrentUserWatchlistItem = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
@@ -54,6 +60,18 @@ exports.deleteCurrentUserWatchlistItem = (0, https_1.onCall)({ region: env_1.APP
 exports.getCurrentUserAlertSettings = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
     return (0, userAlertSettingsRepository_1.getUserAlertSettings)(uid);
+});
+exports.registerCurrentDeviceToken = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
+    const uid = requireUid(request.auth?.uid);
+    const token = request.data.token?.trim();
+    const platform = request.data.platform?.trim();
+    if (!token || !platform) {
+        throw new https_1.HttpsError("invalid-argument", "token and platform are required.");
+    }
+    return (0, deviceTokenRepository_1.upsertDeviceToken)(uid, {
+        token,
+        platform,
+    });
 });
 exports.updateCurrentUserAlertSettings = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);

@@ -13,18 +13,32 @@ class BackendGateway {
 
   final FirebaseFunctions _functions;
 
+  Future<Map<String, dynamic>> ensureCurrentUserProfile() async {
+    final result = await _functions.httpsCallable('ensureCurrentUserProfile').call();
+    return _stringMap(result.data);
+  }
+
+  Future<Map<String, dynamic>> getCurrentUserAlertSettings() async {
+    final result = await _functions.httpsCallable('getCurrentUserAlertSettings').call();
+    return _stringMap(result.data);
+  }
+
+  Future<List<WatchlistItemViewData>> listCurrentUserWatchlist() async {
+    final result = await _functions.httpsCallable('listCurrentUserWatchlist').call();
+    return _watchlistItems(result.data);
+  }
+
   Future<BootstrapResult> bootstrap() async {
-    final ensureProfileResult =
-        await _functions.httpsCallable('ensureCurrentUserProfile').call();
-    final alertSettingsResult =
-        await _functions.httpsCallable('getCurrentUserAlertSettings').call();
-    final watchlistResult =
-        await _functions.httpsCallable('listCurrentUserWatchlist').call();
+    final results = await Future.wait([
+      ensureCurrentUserProfile(),
+      getCurrentUserAlertSettings(),
+      listCurrentUserWatchlist(),
+    ]);
 
     return BootstrapResult(
-      profile: _stringMap(ensureProfileResult.data),
-      alertSettings: _stringMap(alertSettingsResult.data),
-      watchlist: _watchlistItems(watchlistResult.data),
+      profile: results[0] as Map<String, dynamic>,
+      alertSettings: results[1] as Map<String, dynamic>,
+      watchlist: results[2] as List<WatchlistItemViewData>,
     );
   }
 
@@ -38,6 +52,16 @@ class BackendGateway {
     await _functions
         .httpsCallable('deleteCurrentUserWatchlistItem')
         .call({'stockSymbol': stockSymbol});
+  }
+
+  Future<void> registerCurrentDeviceToken({
+    required String token,
+    required String platform,
+  }) async {
+    await _functions.httpsCallable('registerCurrentDeviceToken').call({
+      'token': token,
+      'platform': platform,
+    });
   }
 
   Future<List<StockSearchItem>> searchStocks(String query) async {
@@ -80,6 +104,8 @@ class BackendGateway {
             averagePurchasePrice: _parseDouble(item['averagePurchasePrice']),
             notificationsEnabled:
                 item['notificationsEnabled'] == true || item['notificationsEnabled'] == 'true',
+            currentPrice: _parseDouble(item['currentPrice']),
+            currentPriceAsOf: _parseDateTime(item['currentPriceAsOf']),
           ),
         )
         .where((item) => item.stockSymbol.isNotEmpty && item.stockName.isNotEmpty)
@@ -93,6 +119,14 @@ class BackendGateway {
 
     if (value is String && value.trim().isNotEmpty) {
       return double.tryParse(value.trim());
+    }
+
+    return null;
+  }
+
+  DateTime? _parseDateTime(Object? value) {
+    if (value is String && value.trim().isNotEmpty) {
+      return DateTime.tryParse(value.trim());
     }
 
     return null;

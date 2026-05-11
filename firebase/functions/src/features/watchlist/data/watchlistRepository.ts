@@ -28,6 +28,8 @@ export async function upsertWatchlistItem(
       input.averagePurchasePrice !== undefined
         ? input.averagePurchasePrice
         : (existing?.averagePurchasePrice ?? null),
+    currentPrice: existing?.currentPrice ?? null,
+    currentPriceAsOf: existing?.currentPriceAsOf ?? null,
     lowestPriceSinceAdded: existing?.lowestPriceSinceAdded ?? null,
     highestPriceSinceOwned: existing?.highestPriceSinceOwned ?? null,
     lastRiseAlertTriggeredAt: existing?.lastRiseAlertTriggeredAt ?? null,
@@ -43,4 +45,3 @@ export async function upsertWatchlistItem(
 export async function deleteWatchlistItem(uid: string, stockSymbol: string): Promise<void> {
   await watchlistDoc(uid, stockSymbol).delete();
 }
-

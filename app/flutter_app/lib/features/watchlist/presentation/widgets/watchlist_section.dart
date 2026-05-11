@@ -39,7 +39,7 @@ class WatchlistSection extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'Firestore 실시간 구독 대신 로그인 후 1회 조회하고, 추가/삭제 후에만 명시적으로 다시 불러오는 구조입니다.',
+              '현재가는 서버 주기 작업이 저장한 최근 가격을 보여주며, 앱은 로그인 후 1회 조회와 추가/삭제 후 재조회만 수행합니다.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: const Color(0xFF4F5E5B),
                   ),
@@ -85,30 +85,81 @@ class WatchlistRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         border: Border.all(color: const Color(0xFFE1E6E4)),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        title: Text(
-          '${item.stockName} (${item.stockSymbol})',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            item.averagePurchasePrice == null
-                ? '관심 종목 · 시장 ${item.market}'
-                : '보유 종목 · 평단가 ${item.averagePurchasePrice!.toStringAsFixed(0)} · 시장 ${item.market}',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${item.stockName} (${item.stockSymbol})',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.averagePurchasePrice == null
+                          ? '관심 종목 · 시장 ${item.market}'
+                          : '보유 종목 · 평단가 ${item.averagePurchasePrice!.toStringAsFixed(0)} · 시장 ${item.market}',
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.currentPrice == null
+                          ? '최근 현재가가 아직 없습니다'
+                          : '현재가 ${_formatPrice(item.currentPrice!)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (item.currentPriceAsOf != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item.currentPriceAsOf!.year.toString().padLeft(4, '0')}-'
+                        '${item.currentPriceAsOf!.month.toString().padLeft(2, '0')}-'
+                        '${item.currentPriceAsOf!.day.toString().padLeft(2, '0')} '
+                        '${item.currentPriceAsOf!.hour.toString().padLeft(2, '0')}:'
+                        '${item.currentPriceAsOf!.minute.toString().padLeft(2, '0')} 기준',
+                        style: const TextStyle(
+                          color: Color(0xFF4F5E5B),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        trailing: IconButton(
-          tooltip: '삭제',
-          onPressed: onDelete,
-          icon: const Icon(Icons.delete_outline_rounded),
-        ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: '삭제',
+            onPressed: onDelete,
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+        ],
       ),
     );
+  }
+
+  String _formatPrice(double value) {
+    final rounded = value.round();
+    final digits = rounded.toString();
+    final buffer = StringBuffer();
+
+    for (var index = 0; index < digits.length; index += 1) {
+      final reverseIndex = digits.length - index;
+      buffer.write(digits[index]);
+      if (reverseIndex > 1 && reverseIndex % 3 == 1) {
+        buffer.write(',');
+      }
+    }
+
+    return '${buffer.toString()}원';
   }
 }

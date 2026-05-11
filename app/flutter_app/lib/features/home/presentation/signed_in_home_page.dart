@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/models/bootstrap_result.dart';
 import '../../../core/models/watchlist_item_view_data.dart';
 import '../../../core/models/watchlist_upsert_request.dart';
 import '../../../core/services/backend_gateway.dart';
+import '../../../core/services/push_token_service.dart';
 import '../../bootstrap/presentation/bootstrap_status_scaffold.dart';
 import '../../watchlist/presentation/pages/stock_search_page.dart';
 import '../../watchlist/presentation/widgets/watchlist_section.dart';
@@ -22,13 +24,28 @@ class SignedInHomePage extends StatefulWidget {
 
 class _SignedInHomePageState extends State<SignedInHomePage> {
   final BackendGateway _backendGateway = BackendGateway();
-  late Future<BootstrapResult> _bootstrapFuture = _backendGateway.bootstrap();
+  final PushTokenService _pushTokenService = PushTokenService();
+  late Future<List<WatchlistItemViewData>> _watchlistFuture =
+      _backendGateway.listCurrentUserWatchlist();
+  late Future<Map<String, dynamic>> _alertSettingsFuture =
+      _backendGateway.getCurrentUserAlertSettings();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_backendGateway.ensureCurrentUserProfile());
+    unawaited(_pushTokenService.registerCurrentDeviceToken());
+  }
 
   Future<void> _refresh() async {
     setState(() {
-      _bootstrapFuture = _backendGateway.bootstrap();
+      _watchlistFuture = _backendGateway.listCurrentUserWatchlist();
+      _alertSettingsFuture = _backendGateway.getCurrentUserAlertSettings();
     });
-    await _bootstrapFuture;
+    await Future.wait([
+      _watchlistFuture,
+      _alertSettingsFuture,
+    ]);
   }
 
   Future<void> _signOut() {
@@ -74,8 +91,8 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
           ),
         ],
       ),
-      body: FutureBuilder<BootstrapResult>(
-        future: _bootstrapFuture,
+      body: FutureBuilder<List<WatchlistItemViewData>>(
+        future: _watchlistFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -86,70 +103,99 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               padding: const EdgeInsets.all(24),
               child: BootstrapStatusScaffold(
                 title: '백엔드 연결 확인 필요',
-                description:
-                    '로그인은 성공했지만 callable 함수 연결에서 오류가 발생했습니다.',
+                description: '로그인은 성공했지만 관심종목 목록을 불러오는 중 오류가 발생했습니다.',
                 detail: snapshot.error.toString(),
                 accentColor: const Color(0xFF8C3124),
               ),
             );
           }
 
-          final data = snapshot.data;
-          if (data == null) {
+          final watchlist = snapshot.data;
+          if (watchlist == null) {
             return const SizedBox.shrink();
           }
 
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomSafeArea),
-              children: [
-                Text(
-                  '로그인 연결 성공',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  widget.user.email ?? widget.user.uid,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 24),
-                InfoCard(
-                  title: '사용자 프로필',
-                  description: 'Firebase Auth 사용자와 Firestore 프로필 문서 동기화 결과입니다.',
-                  content: data.profile,
-                  accentColor: const Color(0xFF156F63),
-                ),
-                const SizedBox(height: 16),
-                InfoCard(
-                  title: '알림 설정',
-                  description:
-                      '로그인 후 기본 알림 설정 문서를 자동으로 생성하거나 기존 값을 읽어옵니다.',
-                  content: data.alertSettings,
-                  accentColor: const Color(0xFF5F7C28),
-                ),
-                const SizedBox(height: 16),
-                _WatchlistAddEntryCard(
-                  onTap: () => _openStockSearchPage(data.watchlist),
-                ),
-                const SizedBox(height: 16),
-                WatchlistSection(
-                  items: data.watchlist,
-                  onDelete: (stockSymbol) async {
-                    await _backendGateway.deleteWatchlistItem(stockSymbol);
-                    await _refresh();
-                  },
-                ),
-                const SizedBox(height: 16),
-                NextStepCard(onSignOut: _signOut),
-              ],
-            ),
-          );
+          return _buildBody(bottomSafeArea, watchlist);
         },
       ),
     );
+  }
+
+  Widget _buildBody(double bottomSafeArea, List<WatchlistItemViewData> watchlist) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomSafeArea),
+        children: [
+          Text(
+            '로그인 연결 성공',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            widget.user.email ?? widget.user.uid,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 24),
+          InfoCard(
+            title: '사용자 프로필',
+            description: '자동 로그인 시에는 Firebase Auth에 있는 사용자 정보를 바로 표시합니다.',
+            content: _buildProfileContent(),
+            accentColor: const Color(0xFF156F63),
+          ),
+          const SizedBox(height: 16),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _alertSettingsFuture,
+            builder: (context, alertSnapshot) {
+              return InfoCard(
+                title: '알림 설정',
+                description: '알림 설정은 홈 진입 후 별도로 불러옵니다.',
+                content: _buildAlertSettingsContent(alertSnapshot),
+                accentColor: const Color(0xFF5F7C28),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          _WatchlistAddEntryCard(
+            onTap: () => _openStockSearchPage(watchlist),
+          ),
+          const SizedBox(height: 16),
+          WatchlistSection(
+            items: watchlist,
+            onDelete: (stockSymbol) async {
+              await _backendGateway.deleteWatchlistItem(stockSymbol);
+              await _refresh();
+            },
+          ),
+          const SizedBox(height: 16),
+          NextStepCard(onSignOut: _signOut),
+        ],
+      ),
+    );
+  }
+
+  Map<String, dynamic> _buildProfileContent() {
+    return {
+      'uid': widget.user.uid,
+      'email': widget.user.email ?? 'null',
+      'displayName': widget.user.displayName ?? 'null',
+    };
+  }
+
+  Map<String, dynamic> _buildAlertSettingsContent(
+    AsyncSnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const {'status': '불러오는 중...'};
+    }
+
+    if (snapshot.hasError) {
+      return {'status': '로드 실패', 'detail': snapshot.error.toString()};
+    }
+
+    return snapshot.data ?? const {'status': '데이터 없음'};
   }
 }
 

@@ -3,6 +3,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { APP_REGION } from "../../../config/env";
 import { logger } from "../../../core/logger/logger";
 import { ensureUserProfile } from "../data/userProfileRepository";
+import { upsertDeviceToken } from "../data/deviceTokenRepository";
 import {
   deleteWatchlistItem,
   listWatchlistItems,
@@ -25,6 +26,11 @@ interface UpdateAlertSettingsRequest {
   riseThresholdPercent?: number;
   dropThresholdPercent?: number;
   notificationsEnabled?: boolean;
+}
+
+interface RegisterDeviceTokenRequest {
+  token?: string;
+  platform?: string;
 }
 
 function requireUid(uid: string | undefined): string {
@@ -50,6 +56,15 @@ export const listCurrentUserWatchlist = onCall({ region: APP_REGION }, async (re
   const uid = requireUid(request.auth?.uid);
   return listWatchlistItems(uid);
 });
+
+export const listCurrentUserWatchlistWithQuotes = onCall(
+  { region: APP_REGION },
+  async (request) => {
+    const uid = requireUid(request.auth?.uid);
+    logger.info("listCurrentUserWatchlistWithQuotes uses stored watchlist prices", { uid });
+    return listWatchlistItems(uid);
+  },
+);
 
 export const upsertCurrentUserWatchlistItem = onCall(
   { region: APP_REGION },
@@ -91,6 +106,24 @@ export const getCurrentUserAlertSettings = onCall({ region: APP_REGION }, async 
   return getUserAlertSettings(uid);
 });
 
+export const registerCurrentDeviceToken = onCall(
+  { region: APP_REGION },
+  async (request: { auth?: { uid?: string }; data: RegisterDeviceTokenRequest }) => {
+    const uid = requireUid(request.auth?.uid);
+    const token = request.data.token?.trim();
+    const platform = request.data.platform?.trim();
+
+    if (!token || !platform) {
+      throw new HttpsError("invalid-argument", "token and platform are required.");
+    }
+
+    return upsertDeviceToken(uid, {
+      token,
+      platform,
+    });
+  },
+);
+
 export const updateCurrentUserAlertSettings = onCall(
   { region: APP_REGION },
   async (request: { auth?: { uid?: string }; data: UpdateAlertSettingsRequest }) => {
@@ -114,4 +147,3 @@ export const updateCurrentUserAlertSettings = onCall(
     return updateUserAlertSettings(uid, input);
   },
 );
-

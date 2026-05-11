@@ -21,6 +21,8 @@ async function upsertWatchlistItem(uid, input) {
         averagePurchasePrice: input.averagePurchasePrice !== undefined
             ? input.averagePurchasePrice
             : (existing?.averagePurchasePrice ?? null),
+        currentPrice: existing?.currentPrice ?? null,
+        currentPriceAsOf: existing?.currentPriceAsOf ?? null,
         lowestPriceSinceAdded: existing?.lowestPriceSinceAdded ?? null,
         highestPriceSinceOwned: existing?.highestPriceSinceOwned ?? null,
         lastRiseAlertTriggeredAt: existing?.lastRiseAlertTriggeredAt ?? null,

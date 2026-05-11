@@ -4,6 +4,8 @@ export interface WatchlistItem {
   market: string;
   addedAt: string;
   averagePurchasePrice: number | null;
+  currentPrice: number | null;
+  currentPriceAsOf: string | null;
   lowestPriceSinceAdded: number | null;
   highestPriceSinceOwned: number | null;
   lastRiseAlertTriggeredAt: string | null;
@@ -18,4 +20,3 @@ export interface UpsertWatchlistItemInput {
   averagePurchasePrice?: number | null;
   notificationsEnabled?: boolean;
 }
-

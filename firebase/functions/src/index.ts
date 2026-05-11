@@ -6,6 +6,8 @@ export {
   ensureCurrentUserProfile,
   getCurrentUserAlertSettings,
   listCurrentUserWatchlist,
+  listCurrentUserWatchlistWithQuotes,
+  registerCurrentDeviceToken,
   updateCurrentUserAlertSettings,
   upsertCurrentUserWatchlistItem,
 } from "./features/watchlist/handlers/watchlistHandlers";

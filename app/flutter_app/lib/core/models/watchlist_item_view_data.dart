@@ -5,6 +5,8 @@ class WatchlistItemViewData {
     required this.market,
     required this.averagePurchasePrice,
     required this.notificationsEnabled,
+    required this.currentPrice,
+    required this.currentPriceAsOf,
   });
 
   final String stockSymbol;
@@ -12,5 +14,6 @@ class WatchlistItemViewData {
   final String market;
   final double? averagePurchasePrice;
   final bool notificationsEnabled;
+  final double? currentPrice;
+  final DateTime? currentPriceAsOf;
 }
-
