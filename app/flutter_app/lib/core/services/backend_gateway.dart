@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 import '../constants/backend_constants.dart';
 import '../models/bootstrap_result.dart';
+import '../models/stock_news_article.dart';
 import '../models/stock_search_item.dart';
 import '../models/watchlist_item_view_data.dart';
 import '../models/watchlist_upsert_request.dart';
@@ -92,6 +93,43 @@ class BackendGateway {
         .map(StockSearchItem.fromMap)
         .where((item) => item.symbol.isNotEmpty && item.name.isNotEmpty)
         .toList();
+  }
+
+  Future<StockNewsPayload> getStockNews({
+    required String stockSymbol,
+    required String stockName,
+    required String market,
+  }) async {
+    final result = await _functions.httpsCallable('getStockNewsCallable').call({
+      'stockSymbol': stockSymbol,
+      'stockName': stockName,
+      'market': market,
+    });
+    final data = _stringMap(result.data);
+    final articles = data['articles'];
+
+    return StockNewsPayload(
+      stockSymbol: data['stockSymbol']?.toString() ?? stockSymbol,
+      stockName: data['stockName']?.toString() ?? stockName,
+      market: data['market']?.toString() ?? market,
+      cacheHit: data['cacheHit'] == true || data['cacheHit'] == 'true',
+      fetchedAt: _parseDateTime(data['fetchedAt']),
+      articles: articles is List
+          ? articles
+              .whereType<Map>()
+              .map(
+                (item) => StockNewsArticle(
+                  title: item['title']?.toString() ?? '',
+                  description: item['description']?.toString() ?? '',
+                  url: item['url']?.toString() ?? '',
+                  source: item['source']?.toString() ?? '',
+                  publishedAt: _parseDateTime(item['publishedAt']),
+                ),
+              )
+              .where((item) => item.title.isNotEmpty && item.url.isNotEmpty)
+              .toList()
+          : const [],
+    );
   }
 
   Map<String, dynamic> _stringMap(Object? data) {
