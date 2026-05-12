@@ -19,9 +19,20 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
     timeZone: "Asia/Seoul",
     secrets: [env_1.KIS_APP_KEY, env_1.KIS_APP_SECRET],
 }, async () => {
+    await runPriceAlertSweepJob({
+        persist: true,
+        sendNotifications: true,
+    });
+});
+async function runPriceAlertSweepJob(options) {
+    const { persist, sendNotifications } = options;
+    logger_1.logger.info("runPriceAlertSweep starting", {
+        schedule: env_1.PRICE_ALERT_SCHEDULE,
+        persist,
+        sendNotifications,
+    });
     const watchlistSnapshots = await admin_2.db
         .collectionGroup(collections_1.COLLECTIONS.watchlistItems)
-        .where("notificationsEnabled", "==", true)
         .get();
     const watchlistItems = watchlistSnapshots.docs
         .map((doc) => {
@@ -35,7 +46,8 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
             data: doc.data(),
         };
     })
-        .filter((item) => item !== null);
+        .filter((item) => item !== null)
+        .filter((item) => item.data.notificationsEnabled === true);
     const stockSymbols = Array.from(new Set(watchlistItems
         .map((item) => item.data.stockSymbol)
         .filter((value) => typeof value === "string" && value.length > 0)));
@@ -45,15 +57,25 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
         uniqueStockSymbols: stockSymbols,
     });
     if (stockSymbols.length === 0) {
-        return;
+        return {
+            watchlistCount: watchlistItems.length,
+            quoteCount: 0,
+            processedCount: 0,
+            triggeredCount: 0,
+        };
     }
-    const quotes = await fetchQuotesBySymbol(stockSymbols);
+    const { quotes, errors: quoteErrors } = await fetchQuotesBySymbol(stockSymbols);
     const settingsCache = new Map();
     let processedCount = 0;
     let triggeredCount = 0;
     for (const item of watchlistItems) {
         const quote = quotes.get(item.data.stockSymbol);
         if (!quote) {
+            logger_1.logger.warn("runPriceAlertSweep skipped item without quote", {
+                uid: item.uid,
+                stockSymbol: item.data.stockSymbol,
+                error: quoteErrors.get(item.data.stockSymbol) ?? "unknown",
+            });
             continue;
         }
         const settings = await getUserAlertSettings(item.uid, settingsCache);
@@ -86,7 +108,7 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
                 : item.data.lastDropAlertTriggeredAt,
         });
         const pendingNotifications = [];
-        if (settings.notificationsEnabled) {
+        if (settings.notificationsEnabled && sendNotifications) {
             if (shouldTriggerRise) {
                 const eventRef = addAlertEvent(batch, item.uid, {
                     stockSymbol: item.data.stockSymbol,
@@ -128,8 +150,10 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
                 triggeredCount += 1;
             }
         }
-        await batch.commit();
-        if (pendingNotifications.length > 0) {
+        if (persist) {
+            await batch.commit();
+        }
+        if (persist && pendingNotifications.length > 0) {
             await Promise.allSettled(pendingNotifications);
         }
         processedCount += 1;
@@ -138,8 +162,16 @@ exports.runPriceAlertSweep = (0, scheduler_1.onSchedule)({
         processedCount,
         triggeredCount,
         quoteCount: quotes.size,
+        persist,
+        sendNotifications,
     });
-});
+    return {
+        watchlistCount: watchlistItems.length,
+        quoteCount: quotes.size,
+        processedCount,
+        triggeredCount,
+    };
+}
 async function getUserAlertSettings(uid, cache) {
     const cached = cache.get(uid);
     if (cached) {
@@ -158,24 +190,31 @@ async function getUserAlertSettings(uid, cache) {
     return settings;
 }
 async function fetchQuotesBySymbol(stockSymbols) {
-    const quoteEntries = await Promise.all(stockSymbols.map(async (stockSymbol) => {
+    const errors = new Map();
+    const quoteEntries = [];
+    for (const stockSymbol of stockSymbols) {
         try {
             const quote = await (0, kisClient_1.fetchDomesticQuotePrice)({
                 appKey: env_1.KIS_APP_KEY.value(),
                 appSecret: env_1.KIS_APP_SECRET.value(),
                 stockSymbol,
             });
-            return [stockSymbol, quote];
+            quoteEntries.push([stockSymbol, quote]);
         }
         catch (error) {
+            const message = error instanceof Error ? error.message : "unknown";
+            errors.set(stockSymbol, message);
             logger_1.logger.warn("runPriceAlertSweep quote fetch failed", {
                 stockSymbol,
-                error: error instanceof Error ? error.message : "unknown",
+                error: message,
             });
-            return null;
+            quoteEntries.push(null);
         }
-    }));
-    return new Map(quoteEntries.filter((entry) => entry !== null));
+    }
+    return {
+        quotes: new Map(quoteEntries.filter((entry) => entry !== null)),
+        errors,
+    };
 }
 function deriveLowestPrice(existingLowest, currentPrice) {
     if (existingLowest === null || existingLowest <= 0) {

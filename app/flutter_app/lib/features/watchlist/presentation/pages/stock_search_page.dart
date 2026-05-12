@@ -377,52 +377,56 @@ class _StockSelectionSheetState extends State<_StockSelectionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPadding = MediaQuery.viewInsetsOf(context).bottom;
+    final mq = MediaQuery.of(context);
+    final bottomPadding = mq.viewInsets.bottom + mq.padding.bottom + 20;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPadding + 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '관심종목 추가',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '선택한 종목의 코드와 이름은 자동으로 입력됩니다. 보유 종목이면 평단가만 추가로 넣어주세요.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF4F5E5B),
-                ),
-          ),
-          const SizedBox(height: 18),
-          _ReadonlyField(label: '종목명', value: widget.item.name),
-          const SizedBox(height: 12),
-          _ReadonlyField(label: '종목코드', value: widget.item.symbol),
-          const SizedBox(height: 12),
-          _ReadonlyField(label: '시장', value: widget.item.market),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _averagePriceController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: '평단가 (선택)',
-              hintText: '보유 종목이면 입력',
-              border: OutlineInputBorder(),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPadding),
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '관심종목 추가',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
             ),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _submit,
-              child: const Text('관심종목으로 저장'),
+            const SizedBox(height: 10),
+            Text(
+              '선택한 종목의 코드와 이름은 자동으로 입력됩니다. 보유 종목이면 평단가만 추가로 넣어주세요.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: const Color(0xFF4F5E5B),
+                  ),
             ),
-          ),
-        ],
+            const SizedBox(height: 18),
+            _ReadonlyField(label: '종목명', value: widget.item.name),
+            const SizedBox(height: 12),
+            _ReadonlyField(label: '종목코드', value: widget.item.symbol),
+            const SizedBox(height: 12),
+            _ReadonlyField(label: '시장', value: widget.item.market),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _averagePriceController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: '평단가 (선택)',
+                hintText: '보유 종목이면 입력',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _submit,
+                child: const Text('관심종목으로 저장'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

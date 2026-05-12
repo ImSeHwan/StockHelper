@@ -4,6 +4,9 @@ exports.messaging = exports.db = void 0;
 const app_1 = require("firebase-admin/app");
 const firestore_1 = require("firebase-admin/firestore");
 const messaging_1 = require("firebase-admin/messaging");
-const app = (0, app_1.getApps)().length > 0 ? (0, app_1.getApps)()[0] : (0, app_1.initializeApp)();
+const projectId = process.env.GCLOUD_PROJECT;
+const app = (0, app_1.getApps)().length > 0
+    ? (0, app_1.getApps)()[0]
+    : (0, app_1.initializeApp)(projectId ? { projectId } : undefined);
 exports.db = (0, firestore_1.getFirestore)(app);
 exports.messaging = (0, messaging_1.getMessaging)(app);
