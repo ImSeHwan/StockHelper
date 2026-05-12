@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/stock_search_item.dart';
-import '../../../../core/models/watchlist_upsert_request.dart';
 import '../../../../core/services/backend_gateway.dart';
+import '../widgets/watchlist_item_form_sheet.dart';
 
 class StockSearchPage extends StatefulWidget {
   const StockSearchPage({
@@ -101,11 +101,13 @@ class _StockSearchPageState extends State<StockSearchPage> {
       return;
     }
 
-    final request = await showModalBottomSheet<WatchlistUpsertRequest>(
+    final request = await showWatchlistItemFormSheet(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _StockSelectionSheet(item: item),
+      stockSymbol: item.symbol,
+      stockName: item.name,
+      market: item.market,
+      title: '관심종목 추가',
+      submitLabel: '관심종목으로 저장',
     );
 
     if (!mounted || request == null) {
@@ -331,121 +333,6 @@ class _SearchResultTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _StockSelectionSheet extends StatefulWidget {
-  const _StockSelectionSheet({required this.item});
-
-  final StockSearchItem item;
-
-  @override
-  State<_StockSelectionSheet> createState() => _StockSelectionSheetState();
-}
-
-class _StockSelectionSheetState extends State<_StockSelectionSheet> {
-  final TextEditingController _averagePriceController = TextEditingController();
-
-  @override
-  void dispose() {
-    _averagePriceController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final averagePriceText = _averagePriceController.text.trim();
-    final averagePrice =
-        averagePriceText.isEmpty ? null : double.tryParse(averagePriceText);
-
-    if (averagePriceText.isNotEmpty && averagePrice == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('평단가는 숫자 형식으로 입력해주세요.')),
-      );
-      return;
-    }
-
-    Navigator.of(context).pop(
-      WatchlistUpsertRequest(
-        stockSymbol: widget.item.symbol,
-        stockName: widget.item.name,
-        averagePurchasePrice: averagePrice,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final bottomPadding = mq.viewInsets.bottom + mq.padding.bottom + 20;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPadding),
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '관심종목 추가',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '선택한 종목의 코드와 이름은 자동으로 입력됩니다. 보유 종목이면 평단가만 추가로 넣어주세요.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF4F5E5B),
-                  ),
-            ),
-            const SizedBox(height: 18),
-            _ReadonlyField(label: '종목명', value: widget.item.name),
-            const SizedBox(height: 12),
-            _ReadonlyField(label: '종목코드', value: widget.item.symbol),
-            const SizedBox(height: 12),
-            _ReadonlyField(label: '시장', value: widget.item.market),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _averagePriceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '평단가 (선택)',
-                hintText: '보유 종목이면 입력',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _submit,
-                child: const Text('관심종목으로 저장'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReadonlyField extends StatelessWidget {
-  const _ReadonlyField({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: TextEditingController(text: value),
-      enabled: false,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
       ),
     );
   }

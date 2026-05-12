@@ -7,10 +7,12 @@ class WatchlistSection extends StatelessWidget {
     super.key,
     required this.items,
     required this.onDelete,
+    required this.onTapItem,
   });
 
   final List<WatchlistItemViewData> items;
   final Future<void> Function(String stockSymbol) onDelete;
+  final Future<void> Function(WatchlistItemViewData item) onTapItem;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +63,7 @@ class WatchlistSection extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: WatchlistRow(
                     item: item,
+                    onTap: () => onTapItem(item),
                     onDelete: () => onDelete(item.stockSymbol),
                   ),
                 ),
@@ -76,73 +79,92 @@ class WatchlistRow extends StatelessWidget {
   const WatchlistRow({
     super.key,
     required this.item,
+    required this.onTap,
     required this.onDelete,
   });
 
   final WatchlistItemViewData item;
+  final Future<void> Function() onTap;
   final Future<void> Function() onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFE1E6E4)),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${item.stockName} (${item.stockSymbol})',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                Column(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFE1E6E4)),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.averagePurchasePrice == null
-                          ? '관심 종목 · 시장 ${item.market}'
-                          : '보유 종목 · 평단가 ${item.averagePurchasePrice!.toStringAsFixed(0)} · 시장 ${item.market}',
+                      '${item.stockName} (${item.stockSymbol})',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.currentPrice == null
-                          ? '최근 현재가가 아직 없습니다'
-                          : '현재가 ${_formatPrice(item.currentPrice!)}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    if (item.currentPriceAsOf != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        '${item.currentPriceAsOf!.year.toString().padLeft(4, '0')}-'
-                        '${item.currentPriceAsOf!.month.toString().padLeft(2, '0')}-'
-                        '${item.currentPriceAsOf!.day.toString().padLeft(2, '0')} '
-                        '${item.currentPriceAsOf!.hour.toString().padLeft(2, '0')}:'
-                        '${item.currentPriceAsOf!.minute.toString().padLeft(2, '0')} 기준',
-                        style: const TextStyle(
-                          color: Color(0xFF4F5E5B),
-                          fontSize: 12,
+                    const SizedBox(height: 6),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.averagePurchasePrice == null
+                              ? '관심 종목 · 시장 ${item.market}'
+                              : '보유 종목 · 평단가 ${item.averagePurchasePrice!.toStringAsFixed(0)} · 시장 ${item.market}',
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          item.currentPrice == null
+                              ? '최근 현재가가 아직 없습니다'
+                              : '현재가 ${_formatPrice(item.currentPrice!)}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (item.currentPriceAsOf != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '${item.currentPriceAsOf!.year.toString().padLeft(4, '0')}-'
+                            '${item.currentPriceAsOf!.month.toString().padLeft(2, '0')}-'
+                            '${item.currentPriceAsOf!.day.toString().padLeft(2, '0')} '
+                            '${item.currentPriceAsOf!.hour.toString().padLeft(2, '0')}:'
+                            '${item.currentPriceAsOf!.minute.toString().padLeft(2, '0')} 기준',
+                            style: const TextStyle(
+                              color: Color(0xFF4F5E5B),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                children: [
+                  const Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: Color(0xFF4F5E5B),
+                  ),
+                  IconButton(
+                    tooltip: '삭제',
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: '삭제',
-            onPressed: onDelete,
-            icon: const Icon(Icons.delete_outline_rounded),
-          ),
-        ],
+        ),
       ),
     );
   }

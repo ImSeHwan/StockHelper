@@ -11,6 +11,7 @@ import '../../../core/services/push_token_service.dart';
 import '../../bootstrap/presentation/bootstrap_status_scaffold.dart';
 import '../../news/presentation/pages/news_article_detail_page.dart';
 import '../../watchlist/presentation/pages/stock_search_page.dart';
+import '../../watchlist/presentation/widgets/watchlist_item_form_sheet.dart';
 import '../../watchlist/presentation/widgets/watchlist_section.dart';
 import 'widgets/alert_settings_card.dart';
 import 'widgets/info_card.dart';
@@ -71,6 +72,25 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
           existingStockSymbols: existingStockSymbols,
         ),
       ),
+    );
+
+    if (request == null) {
+      return;
+    }
+
+    await _backendGateway.upsertWatchlistItem(request);
+    await _refresh();
+  }
+
+  Future<void> _openWatchlistItemEditor(WatchlistItemViewData item) async {
+    final request = await showWatchlistItemFormSheet(
+      context: context,
+      stockSymbol: item.stockSymbol,
+      stockName: item.stockName,
+      market: item.market,
+      title: '관심종목 수정',
+      submitLabel: '변경사항 저장',
+      initialAveragePurchasePrice: item.averagePurchasePrice,
     );
 
     if (request == null) {
@@ -291,6 +311,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               const SizedBox(height: 16),
               WatchlistSection(
                 items: watchlist,
+                onTapItem: _openWatchlistItemEditor,
                 onDelete: (stockSymbol) async {
                   await _backendGateway.deleteWatchlistItem(stockSymbol);
                   await _refresh();
