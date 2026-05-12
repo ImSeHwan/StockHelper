@@ -1,4 +1,8 @@
+import { createHash } from "node:crypto";
+
 import { AppError } from "../../core/errors/appError";
+import { logger } from "../../core/logger/logger";
+import { kisAccessTokenDoc } from "../../shared/firestore/collections";
 
 export interface QuotePriceResult {
   stockSymbol: string;
@@ -20,6 +24,12 @@ interface QuoteResponse {
   };
 }
 
+interface PersistedAccessToken {
+  accessToken?: string;
+  expiresAt?: number;
+  updatedAt?: string;
+}
+
 const KIS_BASE_URL = "https://openapi.koreainvestment.com:9443";
 const TOKEN_REFRESH_BUFFER_MS = 60 * 1000;
 
@@ -35,6 +45,17 @@ export async function fetchDomesticQuotePrice(input: {
   appSecret: string;
   stockSymbol: string;
 }): Promise<QuotePriceResult> {
+  return fetchDomesticQuotePriceInternal(input, false);
+}
+
+async function fetchDomesticQuotePriceInternal(
+  input: {
+    appKey: string;
+    appSecret: string;
+    stockSymbol: string;
+  },
+  allowRetry: boolean,
+): Promise<QuotePriceResult> {
   const stockSymbol = input.stockSymbol.trim();
   if (!stockSymbol) {
     throw new AppError("stockSymbol is required.", "invalid-stock-symbol", 400);
@@ -57,6 +78,12 @@ export async function fetchDomesticQuotePrice(input: {
   });
 
   const data = (await response.json()) as QuoteResponse;
+  if (shouldRefreshAccessToken(response.status, data) && !allowRetry) {
+    await invalidateAccessToken(input.appKey);
+
+    return fetchDomesticQuotePriceInternal(input, true);
+  }
+
   if (!response.ok || data.rt_cd === "1") {
     throw new AppError(
       data.msg1 ?? "Failed to fetch domestic quote price from KIS.",
@@ -87,6 +114,13 @@ async function getAccessToken(appKey: string, appSecret: string): Promise<string
     tokenCache.expiresAt - TOKEN_REFRESH_BUFFER_MS > Date.now()
   ) {
     return tokenCache.accessToken;
+  }
+
+  const appKeyHash = hashAppKey(appKey);
+  const persistedToken = await readPersistedAccessToken(appKeyHash);
+  if (persistedToken !== null) {
+    tokenCache = persistedToken;
+    return persistedToken.accessToken;
   }
 
   const response = await fetch(`${KIS_BASE_URL}/oauth2/tokenP`, {
@@ -122,5 +156,69 @@ async function getAccessToken(appKey: string, appSecret: string): Promise<string
     expiresAt,
   };
 
+  await kisAccessTokenDoc(appKeyHash).set({
+    accessToken: data.access_token,
+    expiresAt,
+    updatedAt: new Date().toISOString(),
+  } satisfies PersistedAccessToken);
+
+  logger.info("Issued new KIS access token", {
+    appKeyHash,
+    expiresAt,
+  });
+
   return data.access_token;
+}
+
+async function readPersistedAccessToken(
+  appKeyHash: string,
+): Promise<{
+  accessToken: string;
+  expiresAt: number;
+} | null> {
+  const snapshot = await kisAccessTokenDoc(appKeyHash).get();
+  if (!snapshot.exists) {
+    return null;
+  }
+
+  const data = snapshot.data() as PersistedAccessToken;
+  const accessToken = data.accessToken?.trim();
+  const expiresAt = Number(data.expiresAt);
+  if (!accessToken || !Number.isFinite(expiresAt)) {
+    return null;
+  }
+
+  if (expiresAt - TOKEN_REFRESH_BUFFER_MS <= Date.now()) {
+    return null;
+  }
+
+  return {
+    accessToken,
+    expiresAt,
+  };
+}
+
+async function invalidateAccessToken(appKey: string): Promise<void> {
+  tokenCache = null;
+
+  const appKeyHash = hashAppKey(appKey);
+  await kisAccessTokenDoc(appKeyHash).delete().catch((error: unknown) => {
+    logger.warn("Failed to delete persisted KIS access token", {
+      appKeyHash,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  });
+}
+
+function hashAppKey(appKey: string): string {
+  return createHash("sha256").update(appKey).digest("hex").slice(0, 24);
+}
+
+function shouldRefreshAccessToken(status: number, data: QuoteResponse): boolean {
+  if (status === 401 || status === 403) {
+    return true;
+  }
+
+  const message = `${data.msg_cd ?? ""} ${data.msg1 ?? ""}`.toLowerCase();
+  return message.includes("token") && message.includes("expired");
 }

@@ -8,6 +8,7 @@ exports.userAlertSettingsDoc = userAlertSettingsDoc;
 exports.alertEventsCollection = alertEventsCollection;
 exports.deviceTokensCollection = deviceTokensCollection;
 exports.deviceTokenDoc = deviceTokenDoc;
+exports.kisAccessTokenDoc = kisAccessTokenDoc;
 const admin_1 = require("./admin");
 exports.COLLECTIONS = {
     users: "users",
@@ -18,6 +19,7 @@ exports.COLLECTIONS = {
     alertEvents: "alert_events",
     deviceTokens: "device_tokens",
     deviceTokenItems: "tokens",
+    kisAccessTokens: "kis_access_tokens",
 };
 function userDoc(uid) {
     return admin_1.db.collection(exports.COLLECTIONS.users).doc(uid);
@@ -52,6 +54,9 @@ function deviceTokensCollection(uid) {
 }
 function deviceTokenDoc(uid, token) {
     return deviceTokensCollection(uid).doc(encodeTokenDocId(token));
+}
+function kisAccessTokenDoc(appKeyHash) {
+    return admin_1.db.collection(exports.COLLECTIONS.kisAccessTokens).doc(appKeyHash);
 }
 function encodeTokenDocId(token) {
     return Buffer.from(token, "utf8").toString("base64url");

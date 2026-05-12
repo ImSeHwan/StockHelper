@@ -9,6 +9,7 @@ export const COLLECTIONS = {
   alertEvents: "alert_events",
   deviceTokens: "device_tokens",
   deviceTokenItems: "tokens",
+  kisAccessTokens: "kis_access_tokens",
 } as const;
 
 export function userDoc(uid: string) {
@@ -50,6 +51,10 @@ export function deviceTokensCollection(uid: string) {
 
 export function deviceTokenDoc(uid: string, token: string) {
   return deviceTokensCollection(uid).doc(encodeTokenDocId(token));
+}
+
+export function kisAccessTokenDoc(appKeyHash: string) {
+  return db.collection(COLLECTIONS.kisAccessTokens).doc(appKeyHash);
 }
 
 function encodeTokenDocId(token: string): string {

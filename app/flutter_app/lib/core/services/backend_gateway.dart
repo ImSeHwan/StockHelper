@@ -177,7 +177,12 @@ class BackendGateway {
 
   DateTime? _parseDateTime(Object? value) {
     if (value is String && value.trim().isNotEmpty) {
-      return DateTime.tryParse(value.trim());
+      final parsed = DateTime.tryParse(value.trim());
+      if (parsed == null) {
+        return null;
+      }
+
+      return parsed.isUtc ? parsed.toLocal() : parsed;
     }
 
     return null;
