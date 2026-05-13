@@ -7,6 +7,12 @@ import { kisAccessTokenDoc } from "../../shared/firestore/collections";
 export interface QuotePriceResult {
   stockSymbol: string;
   currentPrice: number;
+  highPrice: number | null;
+  lowPrice: number | null;
+  per: number | null;
+  pbr: number | null;
+  marketCap: number | null;
+  volume: number | null;
   asOf: string;
 }
 
@@ -21,6 +27,12 @@ interface QuoteResponse {
   msg1?: string;
   output?: {
     stck_prpr?: string;
+    stck_hgpr?: string;
+    stck_lwpr?: string;
+    per?: string;
+    pbr?: string;
+    hts_avls?: string;
+    acml_vol?: string;
   };
 }
 
@@ -104,6 +116,12 @@ async function fetchDomesticQuotePriceInternal(
   return {
     stockSymbol,
     currentPrice,
+    highPrice: parseOptionalNumber(data.output?.stck_hgpr),
+    lowPrice: parseOptionalNumber(data.output?.stck_lwpr),
+    per: parseOptionalNumber(data.output?.per),
+    pbr: parseOptionalNumber(data.output?.pbr),
+    marketCap: parseOptionalNumber(data.output?.hts_avls),
+    volume: parseOptionalNumber(data.output?.acml_vol),
     asOf: new Date().toISOString(),
   };
 }
@@ -221,4 +239,18 @@ function shouldRefreshAccessToken(status: number, data: QuoteResponse): boolean 
 
   const message = `${data.msg_cd ?? ""} ${data.msg1 ?? ""}`.toLowerCase();
   return message.includes("token") && message.includes("expired");
+}
+
+function parseOptionalNumber(value: string | undefined): number | null {
+  if (value === undefined) {
+    return null;
+  }
+
+  const normalized = value.trim().replaceAll(",", "");
+  if (!normalized || normalized === "-" || normalized === "--") {
+    return null;
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
 }

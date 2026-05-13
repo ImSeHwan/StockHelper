@@ -23,10 +23,18 @@ async function upsertWatchlistItem(uid, input) {
             : (existing?.averagePurchasePrice ?? null),
         currentPrice: existing?.currentPrice ?? null,
         currentPriceAsOf: existing?.currentPriceAsOf ?? null,
+        currentDayHighPrice: existing?.currentDayHighPrice ?? null,
+        currentDayLowPrice: existing?.currentDayLowPrice ?? null,
+        per: existing?.per ?? null,
+        pbr: existing?.pbr ?? null,
+        marketCap: existing?.marketCap ?? null,
+        volume: existing?.volume ?? null,
         lowestPriceSinceAdded: existing?.lowestPriceSinceAdded ?? null,
         highestPriceSinceOwned: existing?.highestPriceSinceOwned ?? null,
         lastRiseAlertTriggeredAt: existing?.lastRiseAlertTriggeredAt ?? null,
+        lastRiseAlertReferencePrice: existing?.lastRiseAlertReferencePrice ?? null,
         lastDropAlertTriggeredAt: existing?.lastDropAlertTriggeredAt ?? null,
+        lastDropAlertReferencePrice: existing?.lastDropAlertReferencePrice ?? null,
         notificationsEnabled: input.notificationsEnabled ?? existing?.notificationsEnabled ?? true,
     };
     await docRef.set(watchlistItem, { merge: true });

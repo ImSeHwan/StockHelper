@@ -1,7 +1,8 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
-import { APP_REGION } from "../../../config/env";
+import { APP_REGION, KIS_APP_KEY, KIS_APP_SECRET } from "../../../config/env";
 import { logger } from "../../../core/logger/logger";
+import { fetchDomesticQuotePrice } from "../../../clients/kis/kisClient";
 import { ensureUserProfile } from "../data/userProfileRepository";
 import { upsertDeviceToken } from "../data/deviceTokenRepository";
 import {
@@ -58,11 +59,14 @@ export const listCurrentUserWatchlist = onCall({ region: APP_REGION }, async (re
 });
 
 export const listCurrentUserWatchlistWithQuotes = onCall(
-  { region: APP_REGION },
+  {
+    region: APP_REGION,
+    secrets: [KIS_APP_KEY, KIS_APP_SECRET],
+  },
   async (request) => {
     const uid = requireUid(request.auth?.uid);
-    logger.info("listCurrentUserWatchlistWithQuotes uses stored watchlist prices", { uid });
-    return listWatchlistItems(uid);
+    const items = await listWatchlistItems(uid);
+    return enrichWatchlistItemsWithQuotes(items);
   },
 );
 
@@ -147,3 +151,39 @@ export const updateCurrentUserAlertSettings = onCall(
     return updateUserAlertSettings(uid, input);
   },
 );
+
+async function enrichWatchlistItemsWithQuotes(
+  items: Awaited<ReturnType<typeof listWatchlistItems>>,
+): Promise<Awaited<ReturnType<typeof listWatchlistItems>>> {
+  const enrichedItems: Awaited<ReturnType<typeof listWatchlistItems>> = [];
+
+  for (const item of items) {
+    try {
+      const quote = await fetchDomesticQuotePrice({
+        appKey: KIS_APP_KEY.value(),
+        appSecret: KIS_APP_SECRET.value(),
+        stockSymbol: item.stockSymbol,
+      });
+
+      enrichedItems.push({
+        ...item,
+        currentPrice: quote.currentPrice,
+        currentPriceAsOf: quote.asOf,
+        currentDayHighPrice: quote.highPrice,
+        currentDayLowPrice: quote.lowPrice,
+        per: quote.per,
+        pbr: quote.pbr,
+        marketCap: quote.marketCap,
+        volume: quote.volume,
+      });
+    } catch (error) {
+      logger.warn("listCurrentUserWatchlistWithQuotes quote fetch failed", {
+        stockSymbol: item.stockSymbol,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      enrichedItems.push(item);
+    }
+  }
+
+  return enrichedItems;
+}

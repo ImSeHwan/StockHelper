@@ -45,6 +45,12 @@ async function fetchDomesticQuotePriceInternal(input, allowRetry) {
     return {
         stockSymbol,
         currentPrice,
+        highPrice: parseOptionalNumber(data.output?.stck_hgpr),
+        lowPrice: parseOptionalNumber(data.output?.stck_lwpr),
+        per: parseOptionalNumber(data.output?.per),
+        pbr: parseOptionalNumber(data.output?.pbr),
+        marketCap: parseOptionalNumber(data.output?.hts_avls),
+        volume: parseOptionalNumber(data.output?.acml_vol),
         asOf: new Date().toISOString(),
     };
 }
@@ -132,4 +138,15 @@ function shouldRefreshAccessToken(status, data) {
     }
     const message = `${data.msg_cd ?? ""} ${data.msg1 ?? ""}`.toLowerCase();
     return message.includes("token") && message.includes("expired");
+}
+function parseOptionalNumber(value) {
+    if (value === undefined) {
+        return null;
+    }
+    const normalized = value.trim().replaceAll(",", "");
+    if (!normalized || normalized === "-" || normalized === "--") {
+        return null;
+    }
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
 }

@@ -42,11 +42,17 @@ class BackendGateway {
     return _watchlistItems(result.data);
   }
 
+  Future<List<WatchlistItemViewData>> listCurrentUserWatchlistWithQuotes() async {
+    final result =
+        await _functions.httpsCallable('listCurrentUserWatchlistWithQuotes').call();
+    return _watchlistItems(result.data);
+  }
+
   Future<BootstrapResult> bootstrap() async {
     final results = await Future.wait([
       ensureCurrentUserProfile(),
       getCurrentUserAlertSettings(),
-      listCurrentUserWatchlist(),
+      listCurrentUserWatchlistWithQuotes(),
     ]);
 
     return BootstrapResult(
@@ -157,6 +163,19 @@ class BackendGateway {
                 item['notificationsEnabled'] == true || item['notificationsEnabled'] == 'true',
             currentPrice: _parseDouble(item['currentPrice']),
             currentPriceAsOf: _parseDateTime(item['currentPriceAsOf']),
+            currentDayHighPrice: _parseDouble(item['currentDayHighPrice']),
+            currentDayLowPrice: _parseDouble(item['currentDayLowPrice']),
+            per: _parseDouble(item['per']),
+            pbr: _parseDouble(item['pbr']),
+            marketCap: _parseDouble(item['marketCap']),
+            volume: _parseDouble(item['volume']),
+            addedAt: _parseDateTime(item['addedAt']),
+            lowestPriceSinceAdded: _parseDouble(item['lowestPriceSinceAdded']),
+            highestPriceSinceOwned: _parseDouble(item['highestPriceSinceOwned']),
+            lastRiseAlertReferencePrice:
+                _parseDouble(item['lastRiseAlertReferencePrice']),
+            lastDropAlertReferencePrice:
+                _parseDouble(item['lastDropAlertReferencePrice']),
           ),
         )
         .where((item) => item.stockSymbol.isNotEmpty && item.stockName.isNotEmpty)

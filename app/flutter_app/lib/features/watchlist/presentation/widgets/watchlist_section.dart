@@ -41,7 +41,7 @@ class WatchlistSection extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '현재가는 서버 주기 작업이 저장한 최근 가격을 보여주며, 앱은 로그인 후 1회 조회와 추가/삭제 후 재조회만 수행합니다.',
+              '항목을 탭하면 종목 상세 화면으로 이동하고, 현재가는 조회 시점의 최신 시세를 보여줍니다.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: const Color(0xFF4F5E5B),
                   ),
@@ -151,7 +151,7 @@ class WatchlistRow extends StatelessWidget {
               Column(
                 children: [
                   const Icon(
-                    Icons.edit_outlined,
+                    Icons.chevron_right_rounded,
                     size: 18,
                     color: Color(0xFF4F5E5B),
                   ),

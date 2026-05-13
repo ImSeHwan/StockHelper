@@ -125,6 +125,8 @@ async function runPriceAlertSweepJob(
 
     const settings = await getUserAlertSettings(item.uid, settingsCache);
     const currentPrice = quote.currentPrice;
+    const currentDayHighPrice = quote.highPrice;
+    const currentDayLowPrice = quote.lowPrice;
     const nextLowest = deriveLowestPrice(item.data.lowestPriceSinceAdded, currentPrice);
     const nextHighest = deriveHighestPrice(
       item.data.averagePurchasePrice,
@@ -143,23 +145,43 @@ async function runPriceAlertSweepJob(
 
     const shouldTriggerRise =
       evaluation.shouldTriggerRise &&
-      canTriggerAgain(item.data.lastRiseAlertTriggeredAt);
+      canTriggerAgain(
+        item.data.lastRiseAlertTriggeredAt,
+        item.data.lastRiseAlertReferencePrice,
+        nextLowest,
+      );
     const shouldTriggerDrop =
       evaluation.shouldTriggerDrop &&
-      canTriggerAgain(item.data.lastDropAlertTriggeredAt);
+      canTriggerAgain(
+        item.data.lastDropAlertTriggeredAt,
+        item.data.lastDropAlertReferencePrice,
+        nextHighest,
+      );
 
     const batch = db.batch();
     applyWatchlistUpdate(batch, item, {
       currentPrice,
       currentPriceAsOf: quote.asOf,
+      currentDayHighPrice,
+      currentDayLowPrice,
+      per: quote.per,
+      pbr: quote.pbr,
+      marketCap: quote.marketCap,
+      volume: quote.volume,
       lowestPriceSinceAdded: nextLowest,
       highestPriceSinceOwned: nextHighest,
       lastRiseAlertTriggeredAt: shouldTriggerRise
         ? quote.asOf
         : item.data.lastRiseAlertTriggeredAt,
+      lastRiseAlertReferencePrice: shouldTriggerRise
+        ? nextLowest
+        : item.data.lastRiseAlertReferencePrice,
       lastDropAlertTriggeredAt: shouldTriggerDrop
         ? quote.asOf
         : item.data.lastDropAlertTriggeredAt,
+      lastDropAlertReferencePrice: shouldTriggerDrop
+        ? nextHighest
+        : item.data.lastDropAlertReferencePrice,
     });
 
     const pendingNotifications: Array<ReturnType<typeof sendPriceAlertNotification>> = [];
@@ -331,8 +353,20 @@ function deriveHighestPrice(
   return Math.max(existingHighest, currentPrice);
 }
 
-function canTriggerAgain(lastTriggeredAt: string | null): boolean {
+function canTriggerAgain(
+  lastTriggeredAt: string | null,
+  lastReferencePrice: number | null,
+  currentReferencePrice: number | null,
+): boolean {
   if (!lastTriggeredAt) {
+    return true;
+  }
+
+  if (
+    lastReferencePrice !== null &&
+    currentReferencePrice !== null &&
+    currentReferencePrice > lastReferencePrice
+  ) {
     return true;
   }
 
@@ -350,10 +384,18 @@ function applyWatchlistUpdate(
   next: {
     currentPrice: number;
     currentPriceAsOf: string;
+    currentDayHighPrice: number | null;
+    currentDayLowPrice: number | null;
+    per: number | null;
+    pbr: number | null;
+    marketCap: number | null;
+    volume: number | null;
     lowestPriceSinceAdded: number;
     highestPriceSinceOwned: number | null;
     lastRiseAlertTriggeredAt: string | null;
+    lastRiseAlertReferencePrice: number | null;
     lastDropAlertTriggeredAt: string | null;
+    lastDropAlertReferencePrice: number | null;
   },
 ): void {
   batch.set(
@@ -361,10 +403,18 @@ function applyWatchlistUpdate(
     {
       currentPrice: next.currentPrice,
       currentPriceAsOf: next.currentPriceAsOf,
+      currentDayHighPrice: next.currentDayHighPrice,
+      currentDayLowPrice: next.currentDayLowPrice,
+      per: next.per,
+      pbr: next.pbr,
+      marketCap: next.marketCap,
+      volume: next.volume,
       lowestPriceSinceAdded: next.lowestPriceSinceAdded,
       highestPriceSinceOwned: next.highestPriceSinceOwned,
       lastRiseAlertTriggeredAt: next.lastRiseAlertTriggeredAt,
+      lastRiseAlertReferencePrice: next.lastRiseAlertReferencePrice,
       lastDropAlertTriggeredAt: next.lastDropAlertTriggeredAt,
+      lastDropAlertReferencePrice: next.lastDropAlertReferencePrice,
     },
     { merge: true },
   );

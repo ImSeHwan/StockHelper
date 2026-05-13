@@ -10,8 +10,8 @@ import '../../../core/services/backend_gateway.dart';
 import '../../../core/services/push_token_service.dart';
 import '../../bootstrap/presentation/bootstrap_status_scaffold.dart';
 import '../../news/presentation/pages/news_article_detail_page.dart';
+import '../../watchlist/presentation/pages/stock_detail_page.dart';
 import '../../watchlist/presentation/pages/stock_search_page.dart';
-import '../../watchlist/presentation/widgets/watchlist_item_form_sheet.dart';
 import '../../watchlist/presentation/widgets/watchlist_section.dart';
 import 'widgets/alert_settings_card.dart';
 import 'widgets/info_card.dart';
@@ -31,7 +31,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
   final PushTokenService _pushTokenService = PushTokenService();
   int _selectedIndex = 0;
   late Future<List<WatchlistItemViewData>> _watchlistFuture =
-      _backendGateway.listCurrentUserWatchlist();
+      _backendGateway.listCurrentUserWatchlistWithQuotes();
   late Future<Map<String, dynamic>> _alertSettingsFuture =
       _backendGateway.getCurrentUserAlertSettings();
   String? _selectedNewsStockSymbol;
@@ -49,7 +49,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
 
   Future<void> _refresh() async {
     setState(() {
-      _watchlistFuture = _backendGateway.listCurrentUserWatchlist();
+      _watchlistFuture = _backendGateway.listCurrentUserWatchlistWithQuotes();
       _alertSettingsFuture = _backendGateway.getCurrentUserAlertSettings();
       _alertSettingsErrorText = null;
     });
@@ -82,23 +82,16 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
     await _refresh();
   }
 
-  Future<void> _openWatchlistItemEditor(WatchlistItemViewData item) async {
-    final request = await showWatchlistItemFormSheet(
-      context: context,
-      stockSymbol: item.stockSymbol,
-      stockName: item.stockName,
-      market: item.market,
-      title: '관심종목 수정',
-      submitLabel: '변경사항 저장',
-      initialAveragePurchasePrice: item.averagePurchasePrice,
+  Future<void> _openWatchlistItemDetail(WatchlistItemViewData item) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StockDetailPage(
+          item: item,
+          backendGateway: _backendGateway,
+          onChanged: _refresh,
+        ),
+      ),
     );
-
-    if (request == null) {
-      return;
-    }
-
-    await _backendGateway.upsertWatchlistItem(request);
-    await _refresh();
   }
 
   Future<void> _openAlertSettingsEditor() async {
@@ -299,7 +292,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '현재가는 서버 주기 작업이 저장한 최근 가격을 기준으로 표시됩니다.',
+                '현재가는 조회 시점의 최신 시세와 서버에 저장된 추적값을 함께 보여줍니다.',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: const Color(0xFF4A5A56),
                     ),
@@ -311,7 +304,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               const SizedBox(height: 16),
               WatchlistSection(
                 items: watchlist,
-                onTapItem: _openWatchlistItemEditor,
+                onTapItem: _openWatchlistItemDetail,
                 onDelete: (stockSymbol) async {
                   await _backendGateway.deleteWatchlistItem(stockSymbol);
                   await _refresh();

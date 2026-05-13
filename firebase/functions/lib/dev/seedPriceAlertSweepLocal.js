@@ -32,10 +32,18 @@ async function main() {
         averagePurchasePrice: 55000,
         currentPrice: null,
         currentPriceAsOf: null,
+        currentDayHighPrice: null,
+        currentDayLowPrice: null,
+        per: null,
+        pbr: null,
+        marketCap: null,
+        volume: null,
         lowestPriceSinceAdded: null,
         highestPriceSinceOwned: null,
         lastRiseAlertTriggeredAt: null,
+        lastRiseAlertReferencePrice: null,
         lastDropAlertTriggeredAt: null,
+        lastDropAlertReferencePrice: null,
         notificationsEnabled: true,
     });
     console.log("seedPriceAlertSweepLocal completed", {
