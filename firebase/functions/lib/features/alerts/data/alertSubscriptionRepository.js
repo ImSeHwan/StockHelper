@@ -9,11 +9,26 @@ const admin_1 = require("../../../shared/firestore/admin");
 const collections_1 = require("../../../shared/firestore/collections");
 async function listTrackedSymbols() {
     const snapshot = await (0, collections_1.trackedSymbolsCollection)().get();
-    return snapshot.docs.map((doc) => doc.data());
+    return snapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+            stockSymbol: typeof data.stockSymbol === "string" && data.stockSymbol.trim().length > 0
+                ? data.stockSymbol
+                : doc.id,
+            stockName: typeof data.stockName === "string" && data.stockName.trim().length > 0
+                ? data.stockName
+                : doc.id,
+            totalSubscriberCount: normalizeCount(data.totalSubscriberCount),
+            alertSubscriberCount: normalizeCount(data.alertSubscriberCount),
+            updatedAt: typeof data.updatedAt === "string" && data.updatedAt.trim().length > 0
+                ? data.updatedAt
+                : new Date().toISOString(),
+        };
+    });
 }
 async function listAlertSubscriptionsBySymbol(stockSymbol) {
     const snapshot = await (0, collections_1.alertSubscribersCollection)(stockSymbol).get();
-    return snapshot.docs.map((doc) => doc.data());
+    return snapshot.docs.map((doc) => normalizeAlertSubscription(doc.data(), stockSymbol, doc.id));
 }
 async function ensureAlertTrackingIndexes() {
     const existing = await (0, collections_1.trackedSymbolsCollection)().limit(1).get();
@@ -49,13 +64,13 @@ async function ensureAlertTrackingIndexes() {
                 uid,
                 stockSymbol: data.stockSymbol,
                 stockName: data.stockName,
-                averagePurchasePrice: data.averagePurchasePrice,
-                lowestPriceSinceAdded: data.lowestPriceSinceAdded,
-                highestPriceSinceOwned: data.highestPriceSinceOwned,
-                lastRiseAlertTriggeredAt: data.lastRiseAlertTriggeredAt,
-                lastRiseAlertReferencePrice: data.lastRiseAlertReferencePrice,
-                lastDropAlertTriggeredAt: data.lastDropAlertTriggeredAt,
-                lastDropAlertReferencePrice: data.lastDropAlertReferencePrice,
+                averagePurchasePrice: normalizeNullableNumber(data.averagePurchasePrice),
+                lowestPriceSinceAdded: normalizeNullableNumber(data.lowestPriceSinceAdded),
+                highestPriceSinceOwned: normalizeNullableNumber(data.highestPriceSinceOwned),
+                lastRiseAlertTriggeredAt: normalizeNullableString(data.lastRiseAlertTriggeredAt),
+                lastRiseAlertReferencePrice: normalizeNullableNumber(data.lastRiseAlertReferencePrice),
+                lastDropAlertTriggeredAt: normalizeNullableString(data.lastDropAlertTriggeredAt),
+                lastDropAlertReferencePrice: normalizeNullableNumber(data.lastDropAlertReferencePrice),
                 updatedAt: now,
             });
         }
@@ -76,12 +91,8 @@ async function ensureAlertTrackingIndexes() {
     }
     await commitWriteChunks(writes);
 }
-async function applyAlertTrackingOnWatchlistUpsert(transaction, uid, watchlistItem, previousItem) {
+async function applyAlertTrackingOnWatchlistUpsert(transaction, uid, watchlistItem, previousItem, trackedSymbol = null) {
     const trackedSymbolRef = (0, collections_1.trackedSymbolDoc)(watchlistItem.stockSymbol);
-    const trackedSymbolSnapshot = await transaction.get(trackedSymbolRef);
-    const trackedSymbol = trackedSymbolSnapshot.exists
-        ? trackedSymbolSnapshot.data()
-        : null;
     const now = new Date().toISOString();
     const isNewWatchlistItem = previousItem === undefined;
     const hadAlertSubscription = previousItem?.notificationsEnabled === true;
@@ -102,13 +113,13 @@ async function applyAlertTrackingOnWatchlistUpsert(transaction, uid, watchlistIt
             uid,
             stockSymbol: watchlistItem.stockSymbol,
             stockName: watchlistItem.stockName,
-            averagePurchasePrice: watchlistItem.averagePurchasePrice,
-            lowestPriceSinceAdded: watchlistItem.lowestPriceSinceAdded,
-            highestPriceSinceOwned: watchlistItem.highestPriceSinceOwned,
-            lastRiseAlertTriggeredAt: watchlistItem.lastRiseAlertTriggeredAt,
-            lastRiseAlertReferencePrice: watchlistItem.lastRiseAlertReferencePrice,
-            lastDropAlertTriggeredAt: watchlistItem.lastDropAlertTriggeredAt,
-            lastDropAlertReferencePrice: watchlistItem.lastDropAlertReferencePrice,
+            averagePurchasePrice: normalizeNullableNumber(watchlistItem.averagePurchasePrice),
+            lowestPriceSinceAdded: normalizeNullableNumber(watchlistItem.lowestPriceSinceAdded),
+            highestPriceSinceOwned: normalizeNullableNumber(watchlistItem.highestPriceSinceOwned),
+            lastRiseAlertTriggeredAt: normalizeNullableString(watchlistItem.lastRiseAlertTriggeredAt),
+            lastRiseAlertReferencePrice: normalizeNullableNumber(watchlistItem.lastRiseAlertReferencePrice),
+            lastDropAlertTriggeredAt: normalizeNullableString(watchlistItem.lastDropAlertTriggeredAt),
+            lastDropAlertReferencePrice: normalizeNullableNumber(watchlistItem.lastDropAlertReferencePrice),
             updatedAt: now,
         }, { merge: true });
     }
@@ -116,12 +127,8 @@ async function applyAlertTrackingOnWatchlistUpsert(transaction, uid, watchlistIt
         transaction.delete(alertSubscriberRef);
     }
 }
-async function applyAlertTrackingOnWatchlistDelete(transaction, uid, watchlistItem) {
+async function applyAlertTrackingOnWatchlistDelete(transaction, uid, watchlistItem, trackedSymbol = null) {
     const trackedSymbolRef = (0, collections_1.trackedSymbolDoc)(watchlistItem.stockSymbol);
-    const trackedSymbolSnapshot = await transaction.get(trackedSymbolRef);
-    const trackedSymbol = trackedSymbolSnapshot.exists
-        ? trackedSymbolSnapshot.data()
-        : null;
     if (trackedSymbol !== null) {
         const nextTotalSubscriberCount = Math.max(0, trackedSymbol.totalSubscriberCount - 1);
         const nextAlertSubscriberCount = Math.max(0, trackedSymbol.alertSubscriberCount - (watchlistItem.notificationsEnabled ? 1 : 0));
@@ -159,4 +166,33 @@ async function commitWriteChunks(writes) {
         commits.push(batch.commit());
     }
     await Promise.all(commits);
+}
+function normalizeAlertSubscription(data, stockSymbol, uid) {
+    return {
+        uid: normalizeNonEmptyString(data.uid) ?? uid,
+        stockSymbol: normalizeNonEmptyString(data.stockSymbol) ?? stockSymbol,
+        stockName: normalizeNonEmptyString(data.stockName) ?? stockSymbol,
+        averagePurchasePrice: normalizeNullableNumber(data.averagePurchasePrice),
+        lowestPriceSinceAdded: normalizeNullableNumber(data.lowestPriceSinceAdded),
+        highestPriceSinceOwned: normalizeNullableNumber(data.highestPriceSinceOwned),
+        lastRiseAlertTriggeredAt: normalizeNullableString(data.lastRiseAlertTriggeredAt),
+        lastRiseAlertReferencePrice: normalizeNullableNumber(data.lastRiseAlertReferencePrice),
+        lastDropAlertTriggeredAt: normalizeNullableString(data.lastDropAlertTriggeredAt),
+        lastDropAlertReferencePrice: normalizeNullableNumber(data.lastDropAlertReferencePrice),
+        updatedAt: normalizeNonEmptyString(data.updatedAt) ?? new Date().toISOString(),
+    };
+}
+function normalizeNullableNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function normalizeNullableString(value) {
+    return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+function normalizeNonEmptyString(value) {
+    return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+function normalizeCount(value) {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? Math.floor(value)
+        : 0;
 }

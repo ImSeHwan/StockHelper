@@ -14,6 +14,11 @@ async function upsertWatchlistItem(uid, input) {
     const docRef = (0, collections_1.watchlistDoc)(uid, input.stockSymbol);
     return admin_1.db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(docRef);
+        const trackedSymbolRef = (0, collections_1.trackedSymbolDoc)(input.stockSymbol);
+        const trackedSymbolSnapshot = await transaction.get(trackedSymbolRef);
+        const trackedSymbol = trackedSymbolSnapshot.exists
+            ? trackedSymbolSnapshot.data()
+            : null;
         const now = new Date().toISOString();
         const existing = snapshot.data();
         const watchlistItem = {
@@ -23,25 +28,25 @@ async function upsertWatchlistItem(uid, input) {
             addedAt: existing?.addedAt ?? now,
             averagePurchasePrice: input.averagePurchasePrice !== undefined
                 ? input.averagePurchasePrice
-                : (existing?.averagePurchasePrice ?? null),
-            currentPrice: existing?.currentPrice ?? null,
-            currentPriceAsOf: existing?.currentPriceAsOf ?? null,
-            currentDayHighPrice: existing?.currentDayHighPrice ?? null,
-            currentDayLowPrice: existing?.currentDayLowPrice ?? null,
-            per: existing?.per ?? null,
-            pbr: existing?.pbr ?? null,
-            marketCap: existing?.marketCap ?? null,
-            volume: existing?.volume ?? null,
-            lowestPriceSinceAdded: existing?.lowestPriceSinceAdded ?? null,
-            highestPriceSinceOwned: existing?.highestPriceSinceOwned ?? null,
-            lastRiseAlertTriggeredAt: existing?.lastRiseAlertTriggeredAt ?? null,
-            lastRiseAlertReferencePrice: existing?.lastRiseAlertReferencePrice ?? null,
-            lastDropAlertTriggeredAt: existing?.lastDropAlertTriggeredAt ?? null,
-            lastDropAlertReferencePrice: existing?.lastDropAlertReferencePrice ?? null,
+                : normalizeNullableNumber(existing?.averagePurchasePrice),
+            currentPrice: normalizeNullableNumber(existing?.currentPrice),
+            currentPriceAsOf: normalizeNullableString(existing?.currentPriceAsOf),
+            currentDayHighPrice: normalizeNullableNumber(existing?.currentDayHighPrice),
+            currentDayLowPrice: normalizeNullableNumber(existing?.currentDayLowPrice),
+            per: normalizeNullableNumber(existing?.per),
+            pbr: normalizeNullableNumber(existing?.pbr),
+            marketCap: normalizeNullableNumber(existing?.marketCap),
+            volume: normalizeNullableNumber(existing?.volume),
+            lowestPriceSinceAdded: normalizeNullableNumber(existing?.lowestPriceSinceAdded),
+            highestPriceSinceOwned: normalizeNullableNumber(existing?.highestPriceSinceOwned),
+            lastRiseAlertTriggeredAt: normalizeNullableString(existing?.lastRiseAlertTriggeredAt),
+            lastRiseAlertReferencePrice: normalizeNullableNumber(existing?.lastRiseAlertReferencePrice),
+            lastDropAlertTriggeredAt: normalizeNullableString(existing?.lastDropAlertTriggeredAt),
+            lastDropAlertReferencePrice: normalizeNullableNumber(existing?.lastDropAlertReferencePrice),
             notificationsEnabled: input.notificationsEnabled ?? existing?.notificationsEnabled ?? true,
         };
         transaction.set(docRef, watchlistItem, { merge: true });
-        await (0, alertSubscriptionRepository_1.applyAlertTrackingOnWatchlistUpsert)(transaction, uid, watchlistItem, existing);
+        await (0, alertSubscriptionRepository_1.applyAlertTrackingOnWatchlistUpsert)(transaction, uid, watchlistItem, existing, trackedSymbol);
         return watchlistItem;
     });
 }
@@ -53,7 +58,18 @@ async function deleteWatchlistItem(uid, stockSymbol) {
             return;
         }
         const existing = snapshot.data();
+        const trackedSymbolRef = (0, collections_1.trackedSymbolDoc)(existing.stockSymbol);
+        const trackedSymbolSnapshot = await transaction.get(trackedSymbolRef);
+        const trackedSymbol = trackedSymbolSnapshot.exists
+            ? trackedSymbolSnapshot.data()
+            : null;
         transaction.delete(docRef);
-        await (0, alertSubscriptionRepository_1.applyAlertTrackingOnWatchlistDelete)(transaction, uid, existing);
+        await (0, alertSubscriptionRepository_1.applyAlertTrackingOnWatchlistDelete)(transaction, uid, existing, trackedSymbol);
     });
+}
+function normalizeNullableNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function normalizeNullableString(value) {
+    return typeof value === "string" && value.trim().length > 0 ? value : null;
 }

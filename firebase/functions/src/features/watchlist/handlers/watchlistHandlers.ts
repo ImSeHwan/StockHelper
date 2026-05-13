@@ -61,50 +61,64 @@ export const listCurrentUserWatchlist = onCall({ region: APP_REGION }, async (re
 export const listCurrentUserWatchlistWithQuotes = onCall(
   { region: APP_REGION },
   async (request) => {
-    const uid = requireUid(request.auth?.uid);
-    const items = await listWatchlistItems(uid);
-    const quoteCache = await listQuoteCacheBySymbols(
-      items.map((item) => item.stockSymbol),
-    );
+    try {
+      const uid = requireUid(request.auth?.uid);
+      const items = await listWatchlistItems(uid);
+      const quoteCache = await listQuoteCacheBySymbols(
+        items.map((item) => item.stockSymbol),
+      );
 
-    return items.map((item) => {
-      const cachedQuote = quoteCache.get(item.stockSymbol);
-      if (!cachedQuote) {
-        return item;
-      }
+      return items.map((item) => {
+        const cachedQuote = quoteCache.get(item.stockSymbol);
+        if (!cachedQuote) {
+          return item;
+        }
 
-      return {
-        ...item,
-        currentPrice: cachedQuote.currentPrice,
-        currentPriceAsOf: cachedQuote.currentPriceAsOf,
-        currentDayHighPrice: cachedQuote.currentDayHighPrice,
-        currentDayLowPrice: cachedQuote.currentDayLowPrice,
-        per: cachedQuote.per,
-        pbr: cachedQuote.pbr,
-        marketCap: cachedQuote.marketCap,
-        volume: cachedQuote.volume,
-      };
-    });
+        return {
+          ...item,
+          currentPrice: cachedQuote.currentPrice,
+          currentPriceAsOf: cachedQuote.currentPriceAsOf,
+          currentDayHighPrice: cachedQuote.currentDayHighPrice,
+          currentDayLowPrice: cachedQuote.currentDayLowPrice,
+          per: cachedQuote.per,
+          pbr: cachedQuote.pbr,
+          marketCap: cachedQuote.marketCap,
+          volume: cachedQuote.volume,
+        };
+      });
+    } catch (error) {
+      logger.error("listCurrentUserWatchlistWithQuotes failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      throw error;
+    }
   },
 );
 
 export const upsertCurrentUserWatchlistItem = onCall(
   { region: APP_REGION },
   async (request: { auth?: { uid?: string }; data: UpsertWatchlistRequest }) => {
-    const uid = requireUid(request.auth?.uid);
-    const { stockSymbol, stockName } = request.data;
+    try {
+      const uid = requireUid(request.auth?.uid);
+      const { stockSymbol, stockName } = request.data;
 
-    if (!stockSymbol?.trim() || !stockName?.trim()) {
-      throw new HttpsError("invalid-argument", "stockSymbol and stockName are required.");
+      if (!stockSymbol?.trim() || !stockName?.trim()) {
+        throw new HttpsError("invalid-argument", "stockSymbol and stockName are required.");
+      }
+
+      return upsertWatchlistItem(uid, {
+        stockSymbol: stockSymbol.trim(),
+        stockName: stockName.trim(),
+        market: request.data.market?.trim(),
+        averagePurchasePrice: request.data.averagePurchasePrice ?? null,
+        notificationsEnabled: request.data.notificationsEnabled,
+      });
+    } catch (error) {
+      logger.error("upsertCurrentUserWatchlistItem failed", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      throw error;
     }
-
-    return upsertWatchlistItem(uid, {
-      stockSymbol: stockSymbol.trim(),
-      stockName: stockName.trim(),
-      market: request.data.market?.trim(),
-      averagePurchasePrice: request.data.averagePurchasePrice ?? null,
-      notificationsEnabled: request.data.notificationsEnabled,
-    });
   },
 );
 

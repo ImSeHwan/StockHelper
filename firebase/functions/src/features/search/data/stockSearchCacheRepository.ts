@@ -35,9 +35,13 @@ export async function getCachedSearchResult(
     return null;
   }
 
+  if (!Array.isArray(data.items) || data.items.length === 0) {
+    return null;
+  }
+
   return {
     query: data.query,
-    items: data.items ?? [],
+    items: data.items,
     cacheHit: true,
   };
 }
@@ -47,6 +51,14 @@ export async function saveSearchResult(
   normalizedQuery: string,
   items: StockSearchItem[],
 ): Promise<SearchStocksResult> {
+  if (items.length === 0) {
+    return {
+      query,
+      items,
+      cacheHit: false,
+    };
+  }
+
   const fetchedAt = Timestamp.now();
   const expiresAt = Timestamp.fromMillis(
     fetchedAt.toMillis() + TTL_MINUTES * 60 * 1000,

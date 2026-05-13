@@ -9,4 +9,7 @@ const app = (0, app_1.getApps)().length > 0
     ? (0, app_1.getApps)()[0]
     : (0, app_1.initializeApp)(projectId ? { projectId } : undefined);
 exports.db = (0, firestore_1.getFirestore)(app);
+exports.db.settings({
+    ignoreUndefinedProperties: true,
+});
 exports.messaging = (0, messaging_1.getMessaging)(app);

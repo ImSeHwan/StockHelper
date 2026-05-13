@@ -98,13 +98,13 @@ async function runPriceAlertSweepJob(options) {
                     : item.data.lastRiseAlertTriggeredAt,
                 lastRiseAlertReferencePrice: shouldTriggerRise
                     ? nextLowest
-                    : item.data.lastRiseAlertReferencePrice,
+                    : normalizeOptionalNumber(item.data.lastRiseAlertReferencePrice),
                 lastDropAlertTriggeredAt: shouldTriggerDrop
                     ? quote.asOf
                     : item.data.lastDropAlertTriggeredAt,
                 lastDropAlertReferencePrice: shouldTriggerDrop
                     ? nextHighest
-                    : item.data.lastDropAlertReferencePrice,
+                    : normalizeOptionalNumber(item.data.lastDropAlertReferencePrice),
             };
             const shouldPersistWatchlistUpdate = hasWatchlistTrackingChanges(item.data, nextWatchlistState);
             const batch = admin_2.db.batch();
@@ -292,6 +292,9 @@ function hasMeaningfulQuoteChange(previous, next) {
         return true;
     }
     return previous.currentPrice !== next.currentPrice;
+}
+function normalizeOptionalNumber(value) {
+    return value ?? null;
 }
 function addAlertEvent(batch, uid, input) {
     const docRef = (0, collections_1.alertEventsCollection)(uid).doc();

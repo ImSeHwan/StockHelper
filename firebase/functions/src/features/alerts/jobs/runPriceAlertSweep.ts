@@ -170,13 +170,13 @@ async function runPriceAlertSweepJob(
           : item.data.lastRiseAlertTriggeredAt,
         lastRiseAlertReferencePrice: shouldTriggerRise
           ? nextLowest
-          : item.data.lastRiseAlertReferencePrice,
+          : normalizeOptionalNumber(item.data.lastRiseAlertReferencePrice),
         lastDropAlertTriggeredAt: shouldTriggerDrop
           ? quote.asOf
           : item.data.lastDropAlertTriggeredAt,
         lastDropAlertReferencePrice: shouldTriggerDrop
           ? nextHighest
-          : item.data.lastDropAlertReferencePrice,
+          : normalizeOptionalNumber(item.data.lastDropAlertReferencePrice),
       };
       const shouldPersistWatchlistUpdate = hasWatchlistTrackingChanges(
         item.data,
@@ -468,6 +468,10 @@ function hasMeaningfulQuoteChange(
   }
 
   return previous.currentPrice !== next.currentPrice;
+}
+
+function normalizeOptionalNumber(value: number | null | undefined): number | null {
+  return value ?? null;
 }
 
 function addAlertEvent(

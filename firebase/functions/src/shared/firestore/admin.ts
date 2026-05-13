@@ -9,4 +9,7 @@ const app =
     : initializeApp(projectId ? { projectId } : undefined);
 
 export const db = getFirestore(app);
+db.settings({
+  ignoreUndefinedProperties: true,
+});
 export const messaging = getMessaging(app);

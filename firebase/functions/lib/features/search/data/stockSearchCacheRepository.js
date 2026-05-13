@@ -22,13 +22,23 @@ async function getCachedSearchResult(normalizedQuery) {
     if (data.expiresAt.toMillis() <= Date.now()) {
         return null;
     }
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+        return null;
+    }
     return {
         query: data.query,
-        items: data.items ?? [],
+        items: data.items,
         cacheHit: true,
     };
 }
 async function saveSearchResult(query, normalizedQuery, items) {
+    if (items.length === 0) {
+        return {
+            query,
+            items,
+            cacheHit: false,
+        };
+    }
     const fetchedAt = firestore_1.Timestamp.now();
     const expiresAt = firestore_1.Timestamp.fromMillis(fetchedAt.toMillis() + TTL_MINUTES * 60 * 1000);
     await admin_1.db.collection(COLLECTION).doc(normalizedQuery).set({

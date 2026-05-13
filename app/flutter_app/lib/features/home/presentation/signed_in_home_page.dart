@@ -48,15 +48,29 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
   }
 
   Future<void> _refresh() async {
-    setState(() {
-      _watchlistFuture = _backendGateway.listCurrentUserWatchlistWithQuotes();
-      _alertSettingsFuture = _backendGateway.getCurrentUserAlertSettings();
-      _alertSettingsErrorText = null;
-    });
+    _refreshWatchlist();
+    _refreshAlertSettings();
     await Future.wait([
       _watchlistFuture,
       _alertSettingsFuture,
     ]);
+  }
+
+  Future<void> _refreshWatchlist() async {
+    setState(() {
+      _watchlistFuture = _backendGateway.listCurrentUserWatchlistWithQuotes();
+    });
+
+    await _watchlistFuture;
+  }
+
+  Future<void> _refreshAlertSettings() async {
+    setState(() {
+      _alertSettingsFuture = _backendGateway.getCurrentUserAlertSettings();
+      _alertSettingsErrorText = null;
+    });
+
+    await _alertSettingsFuture;
   }
 
   Future<void> _signOut() {
@@ -78,8 +92,66 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
       return;
     }
 
-    await _backendGateway.upsertWatchlistItem(request);
-    await _refresh();
+    try {
+      await _backendGateway.upsertWatchlistItem(request);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('관심종목 저장에 실패했어요: $error'),
+        ),
+      );
+      return;
+    }
+
+    final optimisticItem = WatchlistItemViewData(
+      stockSymbol: request.stockSymbol,
+      stockName: request.stockName,
+      market: 'domestic',
+      averagePurchasePrice: request.averagePurchasePrice,
+      notificationsEnabled: true,
+      currentPrice: null,
+      currentPriceAsOf: null,
+      currentDayHighPrice: null,
+      currentDayLowPrice: null,
+      per: null,
+      pbr: null,
+      marketCap: null,
+      volume: null,
+      addedAt: null,
+      lowestPriceSinceAdded: null,
+      highestPriceSinceOwned: null,
+      lastRiseAlertReferencePrice: null,
+      lastDropAlertReferencePrice: null,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _watchlistFuture = Future.value([
+        ...watchlist.where((item) => item.stockSymbol != request.stockSymbol),
+        optimisticItem,
+      ]);
+    });
+
+    try {
+      await _refreshWatchlist();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('저장은 되었지만 목록을 다시 불러오지 못했어요: $error'),
+        ),
+      );
+    }
   }
 
   Future<void> _openWatchlistItemDetail(WatchlistItemViewData item) async {
@@ -307,7 +379,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
                 onTapItem: _openWatchlistItemDetail,
                 onDelete: (stockSymbol) async {
                   await _backendGateway.deleteWatchlistItem(stockSymbol);
-                  await _refresh();
+                  await _refreshWatchlist();
                 },
               ),
             ],
@@ -371,7 +443,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
 
         return RefreshIndicator(
           onRefresh: () async {
-            await _refresh();
+            await _refreshWatchlist();
             if (selectedItem != null) {
               _selectNewsStock(selectedItem);
             }

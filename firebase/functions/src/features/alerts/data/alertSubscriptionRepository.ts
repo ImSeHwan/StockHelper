@@ -32,14 +32,31 @@ export interface AlertSubscriptionItem {
 
 export async function listTrackedSymbols(): Promise<TrackedSymbolItem[]> {
   const snapshot = await trackedSymbolsCollection().get();
-  return snapshot.docs.map((doc) => doc.data() as TrackedSymbolItem);
+  return snapshot.docs.map((doc) => {
+    const data = doc.data() as Partial<TrackedSymbolItem>;
+    return {
+      stockSymbol: typeof data.stockSymbol === "string" && data.stockSymbol.trim().length > 0
+        ? data.stockSymbol
+        : doc.id,
+      stockName: typeof data.stockName === "string" && data.stockName.trim().length > 0
+        ? data.stockName
+        : doc.id,
+      totalSubscriberCount: normalizeCount(data.totalSubscriberCount),
+      alertSubscriberCount: normalizeCount(data.alertSubscriberCount),
+      updatedAt: typeof data.updatedAt === "string" && data.updatedAt.trim().length > 0
+        ? data.updatedAt
+        : new Date().toISOString(),
+    };
+  });
 }
 
 export async function listAlertSubscriptionsBySymbol(
   stockSymbol: string,
 ): Promise<AlertSubscriptionItem[]> {
   const snapshot = await alertSubscribersCollection(stockSymbol).get();
-  return snapshot.docs.map((doc) => doc.data() as AlertSubscriptionItem);
+  return snapshot.docs.map((doc) =>
+    normalizeAlertSubscription(doc.data() as Partial<AlertSubscriptionItem>, stockSymbol, doc.id),
+  );
 }
 
 export async function ensureAlertTrackingIndexes(): Promise<void> {
@@ -82,13 +99,13 @@ export async function ensureAlertTrackingIndexes(): Promise<void> {
         uid,
         stockSymbol: data.stockSymbol,
         stockName: data.stockName,
-        averagePurchasePrice: data.averagePurchasePrice,
-        lowestPriceSinceAdded: data.lowestPriceSinceAdded,
-        highestPriceSinceOwned: data.highestPriceSinceOwned,
-        lastRiseAlertTriggeredAt: data.lastRiseAlertTriggeredAt,
-        lastRiseAlertReferencePrice: data.lastRiseAlertReferencePrice,
-        lastDropAlertTriggeredAt: data.lastDropAlertTriggeredAt,
-        lastDropAlertReferencePrice: data.lastDropAlertReferencePrice,
+        averagePurchasePrice: normalizeNullableNumber(data.averagePurchasePrice),
+        lowestPriceSinceAdded: normalizeNullableNumber(data.lowestPriceSinceAdded),
+        highestPriceSinceOwned: normalizeNullableNumber(data.highestPriceSinceOwned),
+        lastRiseAlertTriggeredAt: normalizeNullableString(data.lastRiseAlertTriggeredAt),
+        lastRiseAlertReferencePrice: normalizeNullableNumber(data.lastRiseAlertReferencePrice),
+        lastDropAlertTriggeredAt: normalizeNullableString(data.lastDropAlertTriggeredAt),
+        lastDropAlertReferencePrice: normalizeNullableNumber(data.lastDropAlertReferencePrice),
         updatedAt: now,
       });
     }
@@ -120,12 +137,9 @@ export async function applyAlertTrackingOnWatchlistUpsert(
   uid: string,
   watchlistItem: WatchlistItem,
   previousItem?: WatchlistItem,
+  trackedSymbol: TrackedSymbolItem | null = null,
 ): Promise<void> {
   const trackedSymbolRef = trackedSymbolDoc(watchlistItem.stockSymbol);
-  const trackedSymbolSnapshot = await transaction.get(trackedSymbolRef);
-  const trackedSymbol = trackedSymbolSnapshot.exists
-    ? (trackedSymbolSnapshot.data() as TrackedSymbolItem)
-    : null;
   const now = new Date().toISOString();
   const isNewWatchlistItem = previousItem === undefined;
   const hadAlertSubscription = previousItem?.notificationsEnabled === true;
@@ -153,13 +167,17 @@ export async function applyAlertTrackingOnWatchlistUpsert(
         uid,
         stockSymbol: watchlistItem.stockSymbol,
         stockName: watchlistItem.stockName,
-        averagePurchasePrice: watchlistItem.averagePurchasePrice,
-        lowestPriceSinceAdded: watchlistItem.lowestPriceSinceAdded,
-        highestPriceSinceOwned: watchlistItem.highestPriceSinceOwned,
-        lastRiseAlertTriggeredAt: watchlistItem.lastRiseAlertTriggeredAt,
-        lastRiseAlertReferencePrice: watchlistItem.lastRiseAlertReferencePrice,
-        lastDropAlertTriggeredAt: watchlistItem.lastDropAlertTriggeredAt,
-        lastDropAlertReferencePrice: watchlistItem.lastDropAlertReferencePrice,
+        averagePurchasePrice: normalizeNullableNumber(watchlistItem.averagePurchasePrice),
+        lowestPriceSinceAdded: normalizeNullableNumber(watchlistItem.lowestPriceSinceAdded),
+        highestPriceSinceOwned: normalizeNullableNumber(watchlistItem.highestPriceSinceOwned),
+        lastRiseAlertTriggeredAt: normalizeNullableString(watchlistItem.lastRiseAlertTriggeredAt),
+        lastRiseAlertReferencePrice: normalizeNullableNumber(
+          watchlistItem.lastRiseAlertReferencePrice,
+        ),
+        lastDropAlertTriggeredAt: normalizeNullableString(watchlistItem.lastDropAlertTriggeredAt),
+        lastDropAlertReferencePrice: normalizeNullableNumber(
+          watchlistItem.lastDropAlertReferencePrice,
+        ),
         updatedAt: now,
       } satisfies AlertSubscriptionItem,
       { merge: true },
@@ -173,12 +191,9 @@ export async function applyAlertTrackingOnWatchlistDelete(
   transaction: FirebaseFirestore.Transaction,
   uid: string,
   watchlistItem: WatchlistItem,
+  trackedSymbol: TrackedSymbolItem | null = null,
 ): Promise<void> {
   const trackedSymbolRef = trackedSymbolDoc(watchlistItem.stockSymbol);
-  const trackedSymbolSnapshot = await transaction.get(trackedSymbolRef);
-  const trackedSymbol = trackedSymbolSnapshot.exists
-    ? (trackedSymbolSnapshot.data() as TrackedSymbolItem)
-    : null;
 
   if (trackedSymbol !== null) {
     const nextTotalSubscriberCount = Math.max(0, trackedSymbol.totalSubscriberCount - 1);
@@ -232,4 +247,42 @@ async function commitWriteChunks(
   }
 
   await Promise.all(commits);
+}
+
+function normalizeAlertSubscription(
+  data: Partial<AlertSubscriptionItem>,
+  stockSymbol: string,
+  uid: string,
+): AlertSubscriptionItem {
+  return {
+    uid: normalizeNonEmptyString(data.uid) ?? uid,
+    stockSymbol: normalizeNonEmptyString(data.stockSymbol) ?? stockSymbol,
+    stockName: normalizeNonEmptyString(data.stockName) ?? stockSymbol,
+    averagePurchasePrice: normalizeNullableNumber(data.averagePurchasePrice),
+    lowestPriceSinceAdded: normalizeNullableNumber(data.lowestPriceSinceAdded),
+    highestPriceSinceOwned: normalizeNullableNumber(data.highestPriceSinceOwned),
+    lastRiseAlertTriggeredAt: normalizeNullableString(data.lastRiseAlertTriggeredAt),
+    lastRiseAlertReferencePrice: normalizeNullableNumber(data.lastRiseAlertReferencePrice),
+    lastDropAlertTriggeredAt: normalizeNullableString(data.lastDropAlertTriggeredAt),
+    lastDropAlertReferencePrice: normalizeNullableNumber(data.lastDropAlertReferencePrice),
+    updatedAt: normalizeNonEmptyString(data.updatedAt) ?? new Date().toISOString(),
+  };
+}
+
+function normalizeNullableNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function normalizeNullableString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+function normalizeNonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+function normalizeCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : 0;
 }
