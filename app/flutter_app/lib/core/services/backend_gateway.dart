@@ -125,8 +125,8 @@ class BackendGateway {
               .whereType<Map>()
               .map(
                 (item) => StockNewsArticle(
-                  title: item['title']?.toString() ?? '',
-                  description: item['description']?.toString() ?? '',
+                  title: _decodeHtmlEntities(item['title']?.toString() ?? ''),
+                  description: _decodeHtmlEntities(item['description']?.toString() ?? ''),
                   url: item['url']?.toString() ?? '',
                   source: item['source']?.toString() ?? '',
                   publishedAt: _parseDateTime(item['publishedAt']),
@@ -205,5 +205,55 @@ class BackendGateway {
     }
 
     return null;
+  }
+
+  String _decodeHtmlEntities(String value) {
+    try {
+      if (value.isEmpty) {
+        return value;
+      }
+
+      var decoded = value;
+      const namedEntities = <String, String>{
+        '&quot;': '"',
+        '&#34;': '"',
+        '&apos;': '\'',
+        '&#39;': '\'',
+        '&amp;': '&',
+        '&lt;': '<',
+        '&gt;': '>',
+        '&nbsp;': ' ',
+      };
+
+      namedEntities.forEach((entity, character) {
+        decoded = decoded.replaceAll(entity, character);
+      });
+
+      decoded = decoded.replaceAllMapped(
+        RegExp(r'&#(x?[0-9A-Fa-f]+);'),
+        (match) {
+          final raw = match.group(1);
+          if (raw == null || raw.isEmpty) {
+            return match.group(0) ?? '';
+          }
+
+          final isHex = raw.startsWith('x') || raw.startsWith('X');
+          final numberPart = isHex ? raw.substring(1) : raw;
+          final codePoint = isHex
+              ? int.tryParse(numberPart, radix: 16)
+              : int.tryParse(numberPart);
+
+          if (codePoint == null) {
+            return match.group(0) ?? '';
+          }
+
+          return String.fromCharCode(codePoint);
+        },
+      );
+
+      return decoded.trim();
+    } catch (_) {
+      return value;
+    }
   }
 }

@@ -139,24 +139,6 @@ class _StockDetailPageState extends State<StockDetailPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          _SectionCard(
-            title: '알림 상태',
-            children: [
-              _MetricRow(
-                label: '알림 사용',
-                value: _item.notificationsEnabled ? '켜짐' : '꺼짐',
-              ),
-              _MetricRow(
-                label: '상승 기준 최고가',
-                value: _formatPrice(_item.lastRiseAlertReferencePrice),
-              ),
-              _MetricRow(
-                label: '하락 기준 최고가',
-                value: _formatPrice(_item.lastDropAlertReferencePrice),
-              ),
-            ],
-          ),
         ],
       ),
     );
