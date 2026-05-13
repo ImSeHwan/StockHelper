@@ -22,11 +22,12 @@ class WatchlistSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
-            blurRadius: 28,
-            color: Color(0x10000000),
-            offset: Offset(0, 10),
+            blurRadius: 22,
+            color: Color(0x120F172A),
+            offset: Offset(0, 8),
           ),
         ],
+        border: Border.all(color: Color(0xFFE4E7EC)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -41,9 +42,9 @@ class WatchlistSection extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '항목을 탭하면 종목 상세 화면으로 이동하고, 현재가는 조회 시점의 최신 시세를 보여줍니다.',
+              '항목을 탭하면 종목 상세 화면으로 이동하고, 현재가는 서버가 저장한 최근 스냅샷을 보여줍니다.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF4F5E5B),
+                    color: const Color(0xFF475467),
                   ),
             ),
             const SizedBox(height: 16),
@@ -52,7 +53,7 @@ class WatchlistSection extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F5F4),
+                  color: const Color(0xFFF2F4F7),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Text('아직 등록된 관심종목이 없습니다.'),
@@ -98,7 +99,7 @@ class WatchlistRow extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFE1E6E4)),
+            border: Border.all(color: const Color(0xFFE4E7EC)),
             borderRadius: BorderRadius.circular(18),
           ),
           child: Row(
@@ -137,7 +138,7 @@ class WatchlistRow extends StatelessWidget {
                             '${item.currentPriceAsOf!.hour.toString().padLeft(2, '0')}:'
                             '${item.currentPriceAsOf!.minute.toString().padLeft(2, '0')} 기준',
                             style: const TextStyle(
-                              color: Color(0xFF4F5E5B),
+                              color: Color(0xFF667085),
                               fontSize: 12,
                             ),
                           ),
@@ -153,7 +154,7 @@ class WatchlistRow extends StatelessWidget {
                   const Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: Color(0xFF4F5E5B),
+                    color: Color(0xFF667085),
                   ),
                   IconButton(
                     tooltip: '삭제',

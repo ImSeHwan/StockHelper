@@ -18,7 +18,7 @@ class NewsArticleDetailPage extends StatefulWidget {
 }
 
 class _NewsArticleDetailPageState extends State<NewsArticleDetailPage> {
-  late final Uri? _uri = Uri.tryParse(widget.article.url);
+  late final Uri? _uri = _normalizedUri(widget.article.url);
   late final WebViewController? _controller = _buildController();
   int _progress = 0;
   String? _errorText;
@@ -55,6 +55,19 @@ class _NewsArticleDetailPageState extends State<NewsArticleDetailPage> {
         ),
       )
       ..loadRequest(uri);
+  }
+
+  Uri? _normalizedUri(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) {
+      return null;
+    }
+
+    if (uri.scheme.toLowerCase() == 'http') {
+      return uri.replace(scheme: 'https');
+    }
+
+    return uri;
   }
 
   @override

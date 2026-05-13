@@ -4,10 +4,10 @@ exports.updateCurrentUserAlertSettings = exports.registerCurrentDeviceToken = ex
 const https_1 = require("firebase-functions/v2/https");
 const env_1 = require("../../../config/env");
 const logger_1 = require("../../../core/logger/logger");
-const kisClient_1 = require("../../../clients/kis/kisClient");
 const userProfileRepository_1 = require("../data/userProfileRepository");
 const deviceTokenRepository_1 = require("../data/deviceTokenRepository");
 const watchlistRepository_1 = require("../data/watchlistRepository");
+const quoteCacheRepository_1 = require("../../quotes/data/quoteCacheRepository");
 const userAlertSettingsRepository_1 = require("../data/userAlertSettingsRepository");
 function requireUid(uid) {
     if (!uid) {
@@ -30,13 +30,27 @@ exports.listCurrentUserWatchlist = (0, https_1.onCall)({ region: env_1.APP_REGIO
     const uid = requireUid(request.auth?.uid);
     return (0, watchlistRepository_1.listWatchlistItems)(uid);
 });
-exports.listCurrentUserWatchlistWithQuotes = (0, https_1.onCall)({
-    region: env_1.APP_REGION,
-    secrets: [env_1.KIS_APP_KEY, env_1.KIS_APP_SECRET],
-}, async (request) => {
+exports.listCurrentUserWatchlistWithQuotes = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
     const items = await (0, watchlistRepository_1.listWatchlistItems)(uid);
-    return enrichWatchlistItemsWithQuotes(items);
+    const quoteCache = await (0, quoteCacheRepository_1.listQuoteCacheBySymbols)(items.map((item) => item.stockSymbol));
+    return items.map((item) => {
+        const cachedQuote = quoteCache.get(item.stockSymbol);
+        if (!cachedQuote) {
+            return item;
+        }
+        return {
+            ...item,
+            currentPrice: cachedQuote.currentPrice,
+            currentPriceAsOf: cachedQuote.currentPriceAsOf,
+            currentDayHighPrice: cachedQuote.currentDayHighPrice,
+            currentDayLowPrice: cachedQuote.currentDayLowPrice,
+            per: cachedQuote.per,
+            pbr: cachedQuote.pbr,
+            marketCap: cachedQuote.marketCap,
+            volume: cachedQuote.volume,
+        };
+    });
 });
 exports.upsertCurrentUserWatchlistItem = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
@@ -90,34 +104,3 @@ exports.updateCurrentUserAlertSettings = (0, https_1.onCall)({ region: env_1.APP
     }
     return (0, userAlertSettingsRepository_1.updateUserAlertSettings)(uid, input);
 });
-async function enrichWatchlistItemsWithQuotes(items) {
-    const enrichedItems = [];
-    for (const item of items) {
-        try {
-            const quote = await (0, kisClient_1.fetchDomesticQuotePrice)({
-                appKey: env_1.KIS_APP_KEY.value(),
-                appSecret: env_1.KIS_APP_SECRET.value(),
-                stockSymbol: item.stockSymbol,
-            });
-            enrichedItems.push({
-                ...item,
-                currentPrice: quote.currentPrice,
-                currentPriceAsOf: quote.asOf,
-                currentDayHighPrice: quote.highPrice,
-                currentDayLowPrice: quote.lowPrice,
-                per: quote.per,
-                pbr: quote.pbr,
-                marketCap: quote.marketCap,
-                volume: quote.volume,
-            });
-        }
-        catch (error) {
-            logger_1.logger.warn("listCurrentUserWatchlistWithQuotes quote fetch failed", {
-                stockSymbol: item.stockSymbol,
-                error: error instanceof Error ? error.message : "unknown",
-            });
-            enrichedItems.push(item);
-        }
-    }
-    return enrichedItems;
-}

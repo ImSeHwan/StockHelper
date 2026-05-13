@@ -127,7 +127,7 @@ class BackendGateway {
                 (item) => StockNewsArticle(
                   title: _decodeHtmlEntities(item['title']?.toString() ?? ''),
                   description: _decodeHtmlEntities(item['description']?.toString() ?? ''),
-                  url: item['url']?.toString() ?? '',
+                  url: _normalizeArticleUrl(item['url']?.toString() ?? ''),
                   source: item['source']?.toString() ?? '',
                   publishedAt: _parseDateTime(item['publishedAt']),
                 ),
@@ -252,6 +252,19 @@ class BackendGateway {
       );
 
       return decoded.trim();
+    } catch (_) {
+      return value;
+    }
+  }
+
+  String _normalizeArticleUrl(String value) {
+    try {
+      final uri = Uri.parse(value);
+      if (uri.scheme.toLowerCase() == 'http') {
+        return uri.replace(scheme: 'https').toString();
+      }
+
+      return value;
     } catch (_) {
       return value;
     }

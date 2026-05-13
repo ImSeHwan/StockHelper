@@ -259,16 +259,16 @@ class _HeroCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF16332A), Color(0xFF5F7C28)],
+          colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: const [
           BoxShadow(
-            blurRadius: 30,
-            color: Color(0x22000000),
-            offset: Offset(0, 12),
+            blurRadius: 24,
+            color: Color(0x1F1D4ED8),
+            offset: Offset(0, 10),
           ),
         ],
       ),
@@ -360,11 +360,12 @@ class _SectionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
-            blurRadius: 28,
-            color: Color(0x10000000),
-            offset: Offset(0, 10),
+            blurRadius: 22,
+            color: Color(0x120F172A),
+            offset: Offset(0, 8),
           ),
         ],
+        border: Border.all(color: Color(0xFFE4E7EC)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,7 +405,7 @@ class _MetricRow extends StatelessWidget {
             label,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF21302A),
+                  color: const Color(0xFF344054),
                 ),
           ),
         ),
@@ -412,7 +413,7 @@ class _MetricRow extends StatelessWidget {
           child: Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF364743),
+                  color: const Color(0xFF475467),
                 ),
           ),
         ),

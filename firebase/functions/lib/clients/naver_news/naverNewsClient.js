@@ -24,8 +24,20 @@ async function fetchNaverNews(input) {
     return json.items.map((item) => ({
         title: stripHtmlTags(item.title),
         description: stripHtmlTags(item.description),
-        url: item.originallink,
+        url: normalizeArticleUrl(item.originallink),
         source: "naver_news",
         publishedAt: new Date(item.pubDate).toISOString(),
     }));
+}
+function normalizeArticleUrl(url) {
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol === "http:") {
+            parsed.protocol = "https:";
+        }
+        return parsed.toString();
+    }
+    catch {
+        return url;
+    }
 }

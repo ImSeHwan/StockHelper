@@ -5,6 +5,11 @@ exports.userDoc = userDoc;
 exports.watchlistDoc = watchlistDoc;
 exports.watchlistCollection = watchlistCollection;
 exports.userAlertSettingsDoc = userAlertSettingsDoc;
+exports.quoteCacheDoc = quoteCacheDoc;
+exports.trackedSymbolDoc = trackedSymbolDoc;
+exports.trackedSymbolsCollection = trackedSymbolsCollection;
+exports.alertSubscribersCollection = alertSubscribersCollection;
+exports.alertSubscriberDoc = alertSubscriberDoc;
 exports.alertEventsCollection = alertEventsCollection;
 exports.deviceTokensCollection = deviceTokensCollection;
 exports.deviceTokenDoc = deviceTokenDoc;
@@ -16,6 +21,9 @@ exports.COLLECTIONS = {
     watchlistItems: "items",
     userAlertSettings: "user_alert_settings",
     newsCache: "news_cache",
+    quoteCache: "quote_cache",
+    trackedSymbols: "tracked_symbols",
+    alertSubscribers: "alert_subscribers",
     alertEvents: "alert_events",
     deviceTokens: "device_tokens",
     deviceTokenItems: "tokens",
@@ -39,6 +47,21 @@ function watchlistCollection(uid) {
 }
 function userAlertSettingsDoc(uid) {
     return admin_1.db.collection(exports.COLLECTIONS.userAlertSettings).doc(uid);
+}
+function quoteCacheDoc(stockSymbol) {
+    return admin_1.db.collection(exports.COLLECTIONS.quoteCache).doc(stockSymbol);
+}
+function trackedSymbolDoc(stockSymbol) {
+    return admin_1.db.collection(exports.COLLECTIONS.trackedSymbols).doc(stockSymbol);
+}
+function trackedSymbolsCollection() {
+    return admin_1.db.collection(exports.COLLECTIONS.trackedSymbols);
+}
+function alertSubscribersCollection(stockSymbol) {
+    return trackedSymbolDoc(stockSymbol).collection(exports.COLLECTIONS.alertSubscribers);
+}
+function alertSubscriberDoc(stockSymbol, uid) {
+    return alertSubscribersCollection(stockSymbol).doc(uid);
 }
 function alertEventsCollection(uid) {
     return admin_1.db

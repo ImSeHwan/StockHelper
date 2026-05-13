@@ -6,6 +6,9 @@ export const COLLECTIONS = {
   watchlistItems: "items",
   userAlertSettings: "user_alert_settings",
   newsCache: "news_cache",
+  quoteCache: "quote_cache",
+  trackedSymbols: "tracked_symbols",
+  alertSubscribers: "alert_subscribers",
   alertEvents: "alert_events",
   deviceTokens: "device_tokens",
   deviceTokenItems: "tokens",
@@ -33,6 +36,26 @@ export function watchlistCollection(uid: string) {
 
 export function userAlertSettingsDoc(uid: string) {
   return db.collection(COLLECTIONS.userAlertSettings).doc(uid);
+}
+
+export function quoteCacheDoc(stockSymbol: string) {
+  return db.collection(COLLECTIONS.quoteCache).doc(stockSymbol);
+}
+
+export function trackedSymbolDoc(stockSymbol: string) {
+  return db.collection(COLLECTIONS.trackedSymbols).doc(stockSymbol);
+}
+
+export function trackedSymbolsCollection() {
+  return db.collection(COLLECTIONS.trackedSymbols);
+}
+
+export function alertSubscribersCollection(stockSymbol: string) {
+  return trackedSymbolDoc(stockSymbol).collection(COLLECTIONS.alertSubscribers);
+}
+
+export function alertSubscriberDoc(stockSymbol: string, uid: string) {
+  return alertSubscribersCollection(stockSymbol).doc(uid);
 }
 
 export function alertEventsCollection(uid: string) {

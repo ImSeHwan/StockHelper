@@ -15,7 +15,6 @@ import '../../watchlist/presentation/pages/stock_search_page.dart';
 import '../../watchlist/presentation/widgets/watchlist_section.dart';
 import 'widgets/alert_settings_card.dart';
 import 'widgets/info_card.dart';
-import 'widgets/next_step_card.dart';
 
 class SignedInHomePage extends StatefulWidget {
   const SignedInHomePage({super.key, required this.user});
@@ -39,6 +38,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
   Map<String, dynamic>? _alertSettings;
   String? _alertSettingsErrorText;
   bool _isSavingAlertSettings = false;
+  bool _showAdvancedProfileInfo = false;
 
   @override
   void initState() {
@@ -292,7 +292,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '현재가는 조회 시점의 최신 시세와 서버에 저장된 추적값을 함께 보여줍니다.',
+                '현재가는 서버가 주기적으로 갱신한 최근 스냅샷을 기준으로 보여줍니다.',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: const Color(0xFF4A5A56),
                     ),
@@ -477,6 +477,23 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
             content: _buildProfileContent(),
             accentColor: const Color(0xFF156F63),
           ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _showAdvancedProfileInfo = !_showAdvancedProfileInfo;
+                });
+              },
+              icon: Icon(
+                _showAdvancedProfileInfo
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+              ),
+              label: Text(_showAdvancedProfileInfo ? '고급 정보 숨기기' : '고급 정보 보기'),
+            ),
+          ),
           const SizedBox(height: 16),
           FutureBuilder<Map<String, dynamic>>(
             future: _alertSettingsFuture,
@@ -498,19 +515,21 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               );
             },
           ),
-          const SizedBox(height: 16),
-          NextStepCard(onSignOut: _signOut),
         ],
       ),
     );
   }
 
   Map<String, dynamic> _buildProfileContent() {
-    return {
-      'uid': widget.user.uid,
+    final content = <String, dynamic>{
       'email': widget.user.email ?? 'null',
-      'displayName': widget.user.displayName ?? 'null',
     };
+
+    if (_showAdvancedProfileInfo) {
+      content['uid'] = widget.user.uid;
+    }
+
+    return content;
   }
 }
 

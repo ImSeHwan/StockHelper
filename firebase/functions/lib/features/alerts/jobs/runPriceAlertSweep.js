@@ -10,6 +10,8 @@ const admin_1 = require("../../../shared/firestore/admin");
 const evaluateAlert_1 = require("../domain/evaluateAlert");
 const userAlertSettings_1 = require("../../../shared/dto/userAlertSettings");
 const deviceTokenRepository_1 = require("../../watchlist/data/deviceTokenRepository");
+const alertSubscriptionRepository_1 = require("../data/alertSubscriptionRepository");
+const quoteCacheRepository_1 = require("../../quotes/data/quoteCacheRepository");
 const collections_1 = require("../../../shared/firestore/collections");
 const admin_2 = require("../../../shared/firestore/admin");
 const ALERT_COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -31,146 +33,137 @@ async function runPriceAlertSweepJob(options) {
         persist,
         sendNotifications,
     });
-    const watchlistSnapshots = await admin_2.db
-        .collectionGroup(collections_1.COLLECTIONS.watchlistItems)
-        .get();
-    const watchlistItems = watchlistSnapshots.docs
-        .map((doc) => {
-        const uid = doc.ref.parent.parent?.id;
-        if (!uid) {
-            return null;
-        }
-        return {
-            uid,
-            docPath: doc.ref.path,
-            data: doc.data(),
-        };
-    })
-        .filter((item) => item !== null)
-        .filter((item) => item.data.notificationsEnabled === true);
-    const stockSymbols = Array.from(new Set(watchlistItems
-        .map((item) => item.data.stockSymbol)
-        .filter((value) => typeof value === "string" && value.length > 0)));
+    await (0, alertSubscriptionRepository_1.ensureAlertTrackingIndexes)();
+    const trackedSymbols = await (0, alertSubscriptionRepository_1.listTrackedSymbols)();
+    const stockSymbols = trackedSymbols
+        .map((item) => item.stockSymbol)
+        .filter((value) => typeof value === "string" && value.length > 0);
     logger_1.logger.info("runPriceAlertSweep triggered", {
         schedule: env_1.PRICE_ALERT_SCHEDULE,
-        watchlistCount: watchlistItems.length,
+        watchlistCount: trackedSymbols.reduce((count, item) => count + item.alertSubscriberCount, 0),
         uniqueStockSymbols: stockSymbols,
     });
     if (stockSymbols.length === 0) {
         return {
-            watchlistCount: watchlistItems.length,
+            watchlistCount: trackedSymbols.reduce((count, item) => count + item.alertSubscriberCount, 0),
             quoteCount: 0,
             processedCount: 0,
             triggeredCount: 0,
         };
     }
+    const previousQuoteCache = await (0, quoteCacheRepository_1.listQuoteCacheBySymbols)(stockSymbols);
     const { quotes, errors: quoteErrors } = await fetchQuotesBySymbol(stockSymbols);
+    if (persist) {
+        await (0, quoteCacheRepository_1.upsertQuoteCacheItems)(quotes);
+    }
     const settingsCache = new Map();
+    const changedSymbols = stockSymbols.filter((stockSymbol) => hasMeaningfulQuoteChange(previousQuoteCache.get(stockSymbol), quotes.get(stockSymbol)));
     let processedCount = 0;
     let triggeredCount = 0;
-    for (const item of watchlistItems) {
-        const quote = quotes.get(item.data.stockSymbol);
+    for (const stockSymbol of changedSymbols) {
+        const quote = quotes.get(stockSymbol);
         if (!quote) {
             logger_1.logger.warn("runPriceAlertSweep skipped item without quote", {
-                uid: item.uid,
-                stockSymbol: item.data.stockSymbol,
-                error: quoteErrors.get(item.data.stockSymbol) ?? "unknown",
+                stockSymbol,
+                error: quoteErrors.get(stockSymbol) ?? "unknown",
             });
             continue;
         }
-        const settings = await getUserAlertSettings(item.uid, settingsCache);
-        const currentPrice = quote.currentPrice;
-        const currentDayHighPrice = quote.highPrice;
-        const currentDayLowPrice = quote.lowPrice;
-        const nextLowest = deriveLowestPrice(item.data.lowestPriceSinceAdded, currentPrice);
-        const nextHighest = deriveHighestPrice(item.data.averagePurchasePrice, item.data.highestPriceSinceOwned, currentPrice);
-        const evaluation = (0, evaluateAlert_1.evaluateAlert)({
-            currentPrice,
-            lowestPriceSinceAdded: nextLowest,
-            highestPriceSinceOwned: nextHighest,
-            averagePurchasePrice: item.data.averagePurchasePrice,
-            riseThresholdPercent: settings.riseThresholdPercent,
-            dropThresholdPercent: settings.dropThresholdPercent,
-        });
-        const shouldTriggerRise = evaluation.shouldTriggerRise &&
-            canTriggerAgain(item.data.lastRiseAlertTriggeredAt, item.data.lastRiseAlertReferencePrice, nextLowest);
-        const shouldTriggerDrop = evaluation.shouldTriggerDrop &&
-            canTriggerAgain(item.data.lastDropAlertTriggeredAt, item.data.lastDropAlertReferencePrice, nextHighest);
-        const batch = admin_2.db.batch();
-        applyWatchlistUpdate(batch, item, {
-            currentPrice,
-            currentPriceAsOf: quote.asOf,
-            currentDayHighPrice,
-            currentDayLowPrice,
-            per: quote.per,
-            pbr: quote.pbr,
-            marketCap: quote.marketCap,
-            volume: quote.volume,
-            lowestPriceSinceAdded: nextLowest,
-            highestPriceSinceOwned: nextHighest,
-            lastRiseAlertTriggeredAt: shouldTriggerRise
-                ? quote.asOf
-                : item.data.lastRiseAlertTriggeredAt,
-            lastRiseAlertReferencePrice: shouldTriggerRise
-                ? nextLowest
-                : item.data.lastRiseAlertReferencePrice,
-            lastDropAlertTriggeredAt: shouldTriggerDrop
-                ? quote.asOf
-                : item.data.lastDropAlertTriggeredAt,
-            lastDropAlertReferencePrice: shouldTriggerDrop
-                ? nextHighest
-                : item.data.lastDropAlertReferencePrice,
-        });
-        const pendingNotifications = [];
-        if (settings.notificationsEnabled && sendNotifications) {
-            if (shouldTriggerRise) {
-                const eventRef = addAlertEvent(batch, item.uid, {
-                    stockSymbol: item.data.stockSymbol,
-                    direction: "rise",
-                    triggerPrice: currentPrice,
-                    referencePrice: nextLowest,
-                    thresholdPercent: settings.riseThresholdPercent,
-                    triggeredAt: quote.asOf,
-                });
-                pendingNotifications.push(sendPriceAlertNotification(item.uid, {
-                    stockName: item.data.stockName,
-                    stockSymbol: item.data.stockSymbol,
-                    direction: "rise",
-                    triggerPrice: currentPrice,
-                    referencePrice: nextLowest,
-                    thresholdPercent: settings.riseThresholdPercent,
-                    eventRefPath: eventRef.path,
-                }));
-                triggeredCount += 1;
+        const watchlistItems = (await (0, alertSubscriptionRepository_1.listAlertSubscriptionsBySymbol)(stockSymbol)).map((item) => ({
+            uid: item.uid,
+            data: item,
+        }));
+        for (const item of watchlistItems) {
+            const settings = await getUserAlertSettings(item.uid, settingsCache);
+            const currentPrice = quote.currentPrice;
+            const nextLowest = deriveLowestPrice(item.data.lowestPriceSinceAdded, currentPrice);
+            const nextHighest = deriveHighestPrice(item.data.averagePurchasePrice, item.data.highestPriceSinceOwned, currentPrice);
+            const evaluation = (0, evaluateAlert_1.evaluateAlert)({
+                currentPrice,
+                lowestPriceSinceAdded: nextLowest,
+                highestPriceSinceOwned: nextHighest,
+                averagePurchasePrice: item.data.averagePurchasePrice,
+                riseThresholdPercent: settings.riseThresholdPercent,
+                dropThresholdPercent: settings.dropThresholdPercent,
+            });
+            const shouldTriggerRise = evaluation.shouldTriggerRise &&
+                canTriggerAgain(item.data.lastRiseAlertTriggeredAt, item.data.lastRiseAlertReferencePrice, nextLowest);
+            const shouldTriggerDrop = evaluation.shouldTriggerDrop &&
+                canTriggerAgain(item.data.lastDropAlertTriggeredAt, item.data.lastDropAlertReferencePrice, nextHighest);
+            const nextWatchlistState = {
+                lowestPriceSinceAdded: nextLowest,
+                highestPriceSinceOwned: nextHighest,
+                lastRiseAlertTriggeredAt: shouldTriggerRise
+                    ? quote.asOf
+                    : item.data.lastRiseAlertTriggeredAt,
+                lastRiseAlertReferencePrice: shouldTriggerRise
+                    ? nextLowest
+                    : item.data.lastRiseAlertReferencePrice,
+                lastDropAlertTriggeredAt: shouldTriggerDrop
+                    ? quote.asOf
+                    : item.data.lastDropAlertTriggeredAt,
+                lastDropAlertReferencePrice: shouldTriggerDrop
+                    ? nextHighest
+                    : item.data.lastDropAlertReferencePrice,
+            };
+            const shouldPersistWatchlistUpdate = hasWatchlistTrackingChanges(item.data, nextWatchlistState);
+            const batch = admin_2.db.batch();
+            if (shouldPersistWatchlistUpdate) {
+                applyWatchlistUpdate(batch, item, nextWatchlistState);
             }
-            if (shouldTriggerDrop) {
-                const eventRef = addAlertEvent(batch, item.uid, {
-                    stockSymbol: item.data.stockSymbol,
-                    direction: "drop",
-                    triggerPrice: currentPrice,
-                    referencePrice: nextHighest,
-                    thresholdPercent: settings.dropThresholdPercent,
-                    triggeredAt: quote.asOf,
-                });
-                pendingNotifications.push(sendPriceAlertNotification(item.uid, {
-                    stockName: item.data.stockName,
-                    stockSymbol: item.data.stockSymbol,
-                    direction: "drop",
-                    triggerPrice: currentPrice,
-                    referencePrice: nextHighest,
-                    thresholdPercent: settings.dropThresholdPercent,
-                    eventRefPath: eventRef.path,
-                }));
-                triggeredCount += 1;
+            const pendingNotifications = [];
+            if (settings.notificationsEnabled && sendNotifications) {
+                if (shouldTriggerRise) {
+                    const eventRef = addAlertEvent(batch, item.uid, {
+                        stockSymbol: item.data.stockSymbol,
+                        direction: "rise",
+                        triggerPrice: currentPrice,
+                        referencePrice: nextLowest,
+                        thresholdPercent: settings.riseThresholdPercent,
+                        triggeredAt: quote.asOf,
+                    });
+                    pendingNotifications.push(sendPriceAlertNotification(item.uid, {
+                        stockName: item.data.stockName,
+                        stockSymbol: item.data.stockSymbol,
+                        direction: "rise",
+                        triggerPrice: currentPrice,
+                        referencePrice: nextLowest,
+                        thresholdPercent: settings.riseThresholdPercent,
+                        eventRefPath: eventRef.path,
+                    }));
+                    triggeredCount += 1;
+                }
+                if (shouldTriggerDrop) {
+                    const eventRef = addAlertEvent(batch, item.uid, {
+                        stockSymbol: item.data.stockSymbol,
+                        direction: "drop",
+                        triggerPrice: currentPrice,
+                        referencePrice: nextHighest,
+                        thresholdPercent: settings.dropThresholdPercent,
+                        triggeredAt: quote.asOf,
+                    });
+                    pendingNotifications.push(sendPriceAlertNotification(item.uid, {
+                        stockName: item.data.stockName,
+                        stockSymbol: item.data.stockSymbol,
+                        direction: "drop",
+                        triggerPrice: currentPrice,
+                        referencePrice: nextHighest,
+                        thresholdPercent: settings.dropThresholdPercent,
+                        eventRefPath: eventRef.path,
+                    }));
+                    triggeredCount += 1;
+                }
             }
+            const shouldCommitBatch = persist &&
+                (shouldPersistWatchlistUpdate || pendingNotifications.length > 0);
+            if (shouldCommitBatch) {
+                await batch.commit();
+            }
+            if (shouldCommitBatch && pendingNotifications.length > 0) {
+                await Promise.allSettled(pendingNotifications);
+            }
+            processedCount += 1;
         }
-        if (persist) {
-            await batch.commit();
-        }
-        if (persist && pendingNotifications.length > 0) {
-            await Promise.allSettled(pendingNotifications);
-        }
-        processedCount += 1;
     }
     logger_1.logger.info("runPriceAlertSweep completed", {
         processedCount,
@@ -180,7 +173,7 @@ async function runPriceAlertSweepJob(options) {
         sendNotifications,
     });
     return {
-        watchlistCount: watchlistItems.length,
+        watchlistCount: trackedSymbols.reduce((count, item) => count + item.alertSubscriberCount, 0),
         quoteCount: quotes.size,
         processedCount,
         triggeredCount,
@@ -261,15 +254,7 @@ function canTriggerAgain(lastTriggeredAt, lastReferencePrice, currentReferencePr
     return Date.now() - lastTriggeredMs >= ALERT_COOLDOWN_MS;
 }
 function applyWatchlistUpdate(batch, item, next) {
-    batch.set(admin_2.db.doc(item.docPath), {
-        currentPrice: next.currentPrice,
-        currentPriceAsOf: next.currentPriceAsOf,
-        currentDayHighPrice: next.currentDayHighPrice,
-        currentDayLowPrice: next.currentDayLowPrice,
-        per: next.per,
-        pbr: next.pbr,
-        marketCap: next.marketCap,
-        volume: next.volume,
+    batch.set(admin_2.db.doc(`watchlists/${item.uid}/items/${item.data.stockSymbol}`), {
         lowestPriceSinceAdded: next.lowestPriceSinceAdded,
         highestPriceSinceOwned: next.highestPriceSinceOwned,
         lastRiseAlertTriggeredAt: next.lastRiseAlertTriggeredAt,
@@ -277,6 +262,36 @@ function applyWatchlistUpdate(batch, item, next) {
         lastDropAlertTriggeredAt: next.lastDropAlertTriggeredAt,
         lastDropAlertReferencePrice: next.lastDropAlertReferencePrice,
     }, { merge: true });
+    batch.set((0, collections_1.alertSubscriberDoc)(item.data.stockSymbol, item.uid), {
+        uid: item.uid,
+        stockSymbol: item.data.stockSymbol,
+        stockName: item.data.stockName,
+        averagePurchasePrice: item.data.averagePurchasePrice,
+        lowestPriceSinceAdded: next.lowestPriceSinceAdded,
+        highestPriceSinceOwned: next.highestPriceSinceOwned,
+        lastRiseAlertTriggeredAt: next.lastRiseAlertTriggeredAt,
+        lastRiseAlertReferencePrice: next.lastRiseAlertReferencePrice,
+        lastDropAlertTriggeredAt: next.lastDropAlertTriggeredAt,
+        lastDropAlertReferencePrice: next.lastDropAlertReferencePrice,
+        updatedAt: new Date().toISOString(),
+    }, { merge: true });
+}
+function hasWatchlistTrackingChanges(current, next) {
+    return (current.lowestPriceSinceAdded !== next.lowestPriceSinceAdded ||
+        current.highestPriceSinceOwned !== next.highestPriceSinceOwned ||
+        current.lastRiseAlertTriggeredAt !== next.lastRiseAlertTriggeredAt ||
+        current.lastRiseAlertReferencePrice !== next.lastRiseAlertReferencePrice ||
+        current.lastDropAlertTriggeredAt !== next.lastDropAlertTriggeredAt ||
+        current.lastDropAlertReferencePrice !== next.lastDropAlertReferencePrice);
+}
+function hasMeaningfulQuoteChange(previous, next) {
+    if (!next) {
+        return false;
+    }
+    if (!previous) {
+        return true;
+    }
+    return previous.currentPrice !== next.currentPrice;
 }
 function addAlertEvent(batch, uid, input) {
     const docRef = (0, collections_1.alertEventsCollection)(uid).doc();

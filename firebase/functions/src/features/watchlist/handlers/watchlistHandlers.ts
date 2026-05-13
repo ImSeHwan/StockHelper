@@ -1,8 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
-import { APP_REGION, KIS_APP_KEY, KIS_APP_SECRET } from "../../../config/env";
+import { APP_REGION } from "../../../config/env";
 import { logger } from "../../../core/logger/logger";
-import { fetchDomesticQuotePrice } from "../../../clients/kis/kisClient";
 import { ensureUserProfile } from "../data/userProfileRepository";
 import { upsertDeviceToken } from "../data/deviceTokenRepository";
 import {
@@ -10,6 +9,7 @@ import {
   listWatchlistItems,
   upsertWatchlistItem,
 } from "../data/watchlistRepository";
+import { listQuoteCacheBySymbols } from "../../quotes/data/quoteCacheRepository";
 import {
   getUserAlertSettings,
   updateUserAlertSettings,
@@ -59,14 +59,32 @@ export const listCurrentUserWatchlist = onCall({ region: APP_REGION }, async (re
 });
 
 export const listCurrentUserWatchlistWithQuotes = onCall(
-  {
-    region: APP_REGION,
-    secrets: [KIS_APP_KEY, KIS_APP_SECRET],
-  },
+  { region: APP_REGION },
   async (request) => {
     const uid = requireUid(request.auth?.uid);
     const items = await listWatchlistItems(uid);
-    return enrichWatchlistItemsWithQuotes(items);
+    const quoteCache = await listQuoteCacheBySymbols(
+      items.map((item) => item.stockSymbol),
+    );
+
+    return items.map((item) => {
+      const cachedQuote = quoteCache.get(item.stockSymbol);
+      if (!cachedQuote) {
+        return item;
+      }
+
+      return {
+        ...item,
+        currentPrice: cachedQuote.currentPrice,
+        currentPriceAsOf: cachedQuote.currentPriceAsOf,
+        currentDayHighPrice: cachedQuote.currentDayHighPrice,
+        currentDayLowPrice: cachedQuote.currentDayLowPrice,
+        per: cachedQuote.per,
+        pbr: cachedQuote.pbr,
+        marketCap: cachedQuote.marketCap,
+        volume: cachedQuote.volume,
+      };
+    });
   },
 );
 
@@ -151,39 +169,3 @@ export const updateCurrentUserAlertSettings = onCall(
     return updateUserAlertSettings(uid, input);
   },
 );
-
-async function enrichWatchlistItemsWithQuotes(
-  items: Awaited<ReturnType<typeof listWatchlistItems>>,
-): Promise<Awaited<ReturnType<typeof listWatchlistItems>>> {
-  const enrichedItems: Awaited<ReturnType<typeof listWatchlistItems>> = [];
-
-  for (const item of items) {
-    try {
-      const quote = await fetchDomesticQuotePrice({
-        appKey: KIS_APP_KEY.value(),
-        appSecret: KIS_APP_SECRET.value(),
-        stockSymbol: item.stockSymbol,
-      });
-
-      enrichedItems.push({
-        ...item,
-        currentPrice: quote.currentPrice,
-        currentPriceAsOf: quote.asOf,
-        currentDayHighPrice: quote.highPrice,
-        currentDayLowPrice: quote.lowPrice,
-        per: quote.per,
-        pbr: quote.pbr,
-        marketCap: quote.marketCap,
-        volume: quote.volume,
-      });
-    } catch (error) {
-      logger.warn("listCurrentUserWatchlistWithQuotes quote fetch failed", {
-        stockSymbol: item.stockSymbol,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-      enrichedItems.push(item);
-    }
-  }
-
-  return enrichedItems;
-}
