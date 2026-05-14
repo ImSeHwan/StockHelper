@@ -120,7 +120,7 @@ class WatchlistRow extends StatelessWidget {
                         Text(
                           item.averagePurchasePrice == null
                               ? '관심 종목 · 시장 ${item.market}'
-                              : '보유 종목 · 평단가 ${item.averagePurchasePrice!.toStringAsFixed(0)} · 시장 ${item.market}',
+                              : '보유 종목 · 평단가 ${_formatPrice(item.averagePurchasePrice!)} · 시장 ${item.market}',
                         ),
                         const SizedBox(height: 4),
                         Text(
