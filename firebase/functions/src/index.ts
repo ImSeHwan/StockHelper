@@ -1,6 +1,8 @@
 export { getStockNews } from "./features/news/handlers/getStockNews";
 export { getStockNewsCallable } from "./features/news/handlers/getStockNews";
+export { getStockAnalysisSnapshot } from "./features/analysis/handlers/getStockAnalysisSnapshot";
 export { searchStocks } from "./features/search/handlers/searchStocks";
+export { runStockAnalysisSnapshotSweep } from "./features/analysis/jobs/runStockAnalysisSnapshotSweep";
 export { runPriceAlertSweep } from "./features/alerts/jobs/runPriceAlertSweep";
 export {
   deleteCurrentUserWatchlistItem,

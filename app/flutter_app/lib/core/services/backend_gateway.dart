@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 import '../constants/backend_constants.dart';
 import '../models/bootstrap_result.dart';
+import '../models/stock_analysis_snapshot.dart';
 import '../models/stock_news_article.dart';
 import '../models/stock_search_item.dart';
 import '../models/watchlist_item_view_data.dart';
@@ -134,8 +135,22 @@ class BackendGateway {
               )
               .where((item) => item.title.isNotEmpty && item.url.isNotEmpty)
               .toList()
-          : const [],
+      : const [],
     );
+  }
+
+  Future<StockAnalysisSnapshot> getStockAnalysisSnapshot({
+    required String stockSymbol,
+    required String stockName,
+    required String market,
+  }) async {
+    final result = await _functions.httpsCallable('getStockAnalysisSnapshot').call({
+      'stockSymbol': stockSymbol,
+      'stockName': stockName,
+      'market': market,
+    });
+    final data = _stringMap(result.data);
+    return StockAnalysisSnapshot.fromMap(data);
   }
 
   Map<String, dynamic> _stringMap(Object? data) {

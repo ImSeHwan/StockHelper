@@ -13,6 +13,7 @@ export const COLLECTIONS = {
   deviceTokens: "device_tokens",
   deviceTokenItems: "tokens",
   kisAccessTokens: "kis_access_tokens",
+  stockAnalysisSnapshots: "stock_analysis_snapshots",
 } as const;
 
 export function userDoc(uid: string) {
@@ -78,6 +79,12 @@ export function deviceTokenDoc(uid: string, token: string) {
 
 export function kisAccessTokenDoc(appKeyHash: string) {
   return db.collection(COLLECTIONS.kisAccessTokens).doc(appKeyHash);
+}
+
+export function stockAnalysisSnapshotDoc(market: string, stockSymbol: string) {
+  return db
+    .collection(COLLECTIONS.stockAnalysisSnapshots)
+    .doc(`${market}_${stockSymbol}`);
 }
 
 function encodeTokenDocId(token: string): string {

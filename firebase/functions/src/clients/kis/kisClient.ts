@@ -36,6 +36,23 @@ interface QuoteResponse {
   };
 }
 
+interface KisResponse {
+  rt_cd?: string;
+  msg_cd?: string;
+  msg1?: string;
+  output?: unknown;
+  output1?: unknown;
+  output2?: unknown;
+}
+
+export interface DomesticKisRequest {
+  appKey: string;
+  appSecret: string;
+  path: string;
+  trId: string;
+  query?: Record<string, string | number | boolean | null | undefined>;
+}
+
 interface PersistedAccessToken {
   accessToken?: string;
   expiresAt?: number;
@@ -60,6 +77,12 @@ export async function fetchDomesticQuotePrice(input: {
   return fetchDomesticQuotePriceInternal(input, false);
 }
 
+export async function fetchDomesticKisJson<T = KisResponse>(
+  input: DomesticKisRequest,
+): Promise<T> {
+  return fetchDomesticKisJsonInternal<T>(input, false);
+}
+
 async function fetchDomesticQuotePriceInternal(
   input: {
     appKey: string;
@@ -73,36 +96,19 @@ async function fetchDomesticQuotePriceInternal(
     throw new AppError("stockSymbol is required.", "invalid-stock-symbol", 400);
   }
 
-  const accessToken = await getAccessToken(input.appKey, input.appSecret);
-  const url = new URL(`${KIS_BASE_URL}/uapi/domestic-stock/v1/quotations/inquire-price`);
-  url.searchParams.set("FID_COND_MRKT_DIV_CODE", "J");
-  url.searchParams.set("FID_INPUT_ISCD", stockSymbol);
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      appkey: input.appKey,
-      appsecret: input.appSecret,
-      tr_id: "FHKST01010100",
-      custtype: "P",
+  const data = await fetchDomesticKisJsonInternal<QuoteResponse>(
+    {
+      appKey: input.appKey,
+      appSecret: input.appSecret,
+      path: "/uapi/domestic-stock/v1/quotations/inquire-price",
+      trId: "FHKST01010100",
+      query: {
+        FID_COND_MRKT_DIV_CODE: "J",
+        FID_INPUT_ISCD: stockSymbol,
+      },
     },
-  });
-
-  const data = (await response.json()) as QuoteResponse;
-  if (shouldRefreshAccessToken(response.status, data) && !allowRetry) {
-    await invalidateAccessToken(input.appKey);
-
-    return fetchDomesticQuotePriceInternal(input, true);
-  }
-
-  if (!response.ok || data.rt_cd === "1") {
-    throw new AppError(
-      data.msg1 ?? "Failed to fetch domestic quote price from KIS.",
-      data.msg_cd ?? "kis-quote-failed",
-      response.status || 500,
-    );
-  }
+    allowRetry,
+  );
 
   const currentPrice = Number(data.output?.stck_prpr);
   if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
@@ -124,6 +130,51 @@ async function fetchDomesticQuotePriceInternal(
     volume: parseOptionalNumber(data.output?.acml_vol),
     asOf: new Date().toISOString(),
   };
+}
+
+async function fetchDomesticKisJsonInternal<T>(
+  input: DomesticKisRequest,
+  allowRetry: boolean,
+): Promise<T> {
+  const accessToken = await getAccessToken(input.appKey, input.appSecret);
+  const url = new URL(`${KIS_BASE_URL}${input.path}`);
+
+  if (input.query) {
+    for (const [key, value] of Object.entries(input.query)) {
+      if (value === null || value === undefined) {
+        continue;
+      }
+
+      url.searchParams.set(key, String(value));
+    }
+  }
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      appkey: input.appKey,
+      appsecret: input.appSecret,
+      tr_id: input.trId,
+      custtype: "P",
+    },
+  });
+
+  const data = (await response.json().catch(() => ({}))) as KisResponse;
+  if (shouldRefreshAccessToken(response.status, data) && !allowRetry) {
+    await invalidateAccessToken(input.appKey);
+    return fetchDomesticKisJsonInternal<T>(input, true);
+  }
+
+  if (!response.ok || data.rt_cd === "1") {
+    throw new AppError(
+      data.msg1 ?? "Failed to fetch KIS data.",
+      data.msg_cd ?? "kis-request-failed",
+      response.status || 500,
+    );
+  }
+
+  return data as T;
 }
 
 async function getAccessToken(appKey: string, appSecret: string): Promise<string> {
@@ -232,7 +283,10 @@ function hashAppKey(appKey: string): string {
   return createHash("sha256").update(appKey).digest("hex").slice(0, 24);
 }
 
-function shouldRefreshAccessToken(status: number, data: QuoteResponse): boolean {
+function shouldRefreshAccessToken(
+  status: number,
+  data: { msg_cd?: string; msg1?: string },
+): boolean {
   if (status === 401 || status === 403) {
     return true;
   }
