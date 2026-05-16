@@ -9,6 +9,7 @@ import {
 } from "../../../config/env";
 import { fetchDomesticQuotePrice } from "../../../clients/kis/kisClient";
 import { logger } from "../../../core/logger/logger";
+import { getDomesticTradingSessionState } from "../../../core/utils/date";
 import { messaging } from "../../../shared/firestore/admin";
 import { evaluateAlert } from "../domain/evaluateAlert";
 import { type UserAlertSettings, DEFAULT_USER_ALERT_SETTINGS } from "../../../shared/dto/userAlertSettings";
@@ -68,11 +69,29 @@ async function runPriceAlertSweepJob(
   triggeredCount: number;
 }> {
   const { persist, sendNotifications } = options;
+  const sessionState = getDomesticTradingSessionState();
   logger.info("runPriceAlertSweep starting", {
     schedule: PRICE_ALERT_SCHEDULE,
     persist,
     sendNotifications,
+    sessionState,
   });
+
+  if (!sessionState.active) {
+    logger.info("runPriceAlertSweep skipped outside domestic trading session", {
+      schedule: PRICE_ALERT_SCHEDULE,
+      persist,
+      sendNotifications,
+      sessionState,
+    });
+
+    return {
+      watchlistCount: 0,
+      quoteCount: 0,
+      processedCount: 0,
+      triggeredCount: 0,
+    };
+  }
 
   await ensureAlertTrackingIndexes();
   const trackedSymbols = await listTrackedSymbols();
@@ -149,18 +168,20 @@ async function runPriceAlertSweepJob(
 
       const shouldTriggerRise =
         evaluation.shouldTriggerRise &&
-        canTriggerAgain(
+        canTriggerRiseAgain(
           item.data.lastRiseAlertTriggeredAt,
           item.data.lastRiseAlertReferencePrice,
           nextLowest,
         );
+      const dropAlertContext = getDropAlertContext({
+        currentPrice,
+        highestPriceSinceOwned: nextHighest,
+        lastDropAlertReferencePrice: item.data.lastDropAlertReferencePrice,
+        dropThresholdPercent: settings.dropThresholdPercent,
+      });
       const shouldTriggerDrop =
         evaluation.shouldTriggerDrop &&
-        canTriggerAgain(
-          item.data.lastDropAlertTriggeredAt,
-          item.data.lastDropAlertReferencePrice,
-          nextHighest,
-        );
+        dropAlertContext.shouldTrigger;
 
       const nextWatchlistState = {
         lowestPriceSinceAdded: nextLowest,
@@ -175,7 +196,7 @@ async function runPriceAlertSweepJob(
           ? quote.asOf
           : item.data.lastDropAlertTriggeredAt,
         lastDropAlertReferencePrice: shouldTriggerDrop
-          ? nextHighest
+          ? currentPrice
           : normalizeOptionalNumber(item.data.lastDropAlertReferencePrice),
       };
       const shouldPersistWatchlistUpdate = hasWatchlistTrackingChanges(
@@ -207,6 +228,7 @@ async function runPriceAlertSweepJob(
               direction: "rise",
               triggerPrice: currentPrice,
               referencePrice: nextLowest,
+              isAdditional: false,
               thresholdPercent: settings.riseThresholdPercent,
               eventRefPath: eventRef.path,
             }),
@@ -219,7 +241,7 @@ async function runPriceAlertSweepJob(
             stockSymbol: item.data.stockSymbol,
             direction: "drop",
             triggerPrice: currentPrice,
-            referencePrice: nextHighest,
+            referencePrice: dropAlertContext.referencePrice,
             thresholdPercent: settings.dropThresholdPercent,
             triggeredAt: quote.asOf,
           });
@@ -229,7 +251,8 @@ async function runPriceAlertSweepJob(
               stockSymbol: item.data.stockSymbol,
               direction: "drop",
               triggerPrice: currentPrice,
-              referencePrice: nextHighest,
+              referencePrice: dropAlertContext.referencePrice,
+              isAdditional: dropAlertContext.isAdditional,
               thresholdPercent: settings.dropThresholdPercent,
               eventRefPath: eventRef.path,
             }),
@@ -365,7 +388,7 @@ function deriveHighestPrice(
   return Math.max(existingHighest, currentPrice);
 }
 
-function canTriggerAgain(
+function canTriggerRiseAgain(
   lastTriggeredAt: string | null,
   lastReferencePrice: number | null,
   currentReferencePrice: number | null,
@@ -388,6 +411,56 @@ function canTriggerAgain(
   }
 
   return Date.now() - lastTriggeredMs >= ALERT_COOLDOWN_MS;
+}
+
+function getDropAlertContext(input: {
+  currentPrice: number;
+  highestPriceSinceOwned: number | null;
+  lastDropAlertReferencePrice: number | null;
+  dropThresholdPercent: number;
+}): {
+  referencePrice: number | null;
+  isAdditional: boolean;
+  shouldTrigger: boolean;
+} {
+  const referencePrice = resolveDropReferencePrice(
+    input.highestPriceSinceOwned,
+    input.lastDropAlertReferencePrice,
+  );
+
+  if (referencePrice === null || referencePrice <= 0) {
+    return {
+      referencePrice,
+      isAdditional: false,
+      shouldTrigger: false,
+    };
+  }
+
+  return {
+    referencePrice,
+    isAdditional:
+      input.lastDropAlertReferencePrice !== null &&
+      referencePrice === input.lastDropAlertReferencePrice,
+    shouldTrigger:
+      input.currentPrice <= referencePrice * (1 - input.dropThresholdPercent / 100),
+  };
+}
+
+function resolveDropReferencePrice(
+  highestPriceSinceOwned: number | null,
+  lastDropAlertReferencePrice: number | null,
+): number | null {
+  if (highestPriceSinceOwned !== null && highestPriceSinceOwned > 0) {
+    if (
+      lastDropAlertReferencePrice === null ||
+      lastDropAlertReferencePrice <= 0 ||
+      highestPriceSinceOwned > lastDropAlertReferencePrice
+    ) {
+      return highestPriceSinceOwned;
+    }
+  }
+
+  return normalizeOptionalNumber(lastDropAlertReferencePrice);
 }
 
 function applyWatchlistUpdate(
@@ -509,6 +582,7 @@ async function sendPriceAlertNotification(
     direction: "rise" | "drop";
     triggerPrice: number;
     referencePrice: number | null;
+    isAdditional: boolean;
     thresholdPercent: number;
     eventRefPath: string;
   },
@@ -522,7 +596,11 @@ async function sendPriceAlertNotification(
     return;
   }
 
-  const directionText = input.direction === "rise" ? "상승" : "하락";
+  const directionText = input.direction === "rise"
+    ? "상승"
+    : input.isAdditional
+      ? "추가 하락"
+      : "하락";
   const title = `${input.stockName} ${directionText} 알림`;
   const body = buildNotificationBody(input);
   const response = await messaging.sendEachForMulticast({
@@ -562,28 +640,39 @@ function buildNotificationBody(input: {
   direction: "rise" | "drop";
   triggerPrice: number;
   referencePrice: number | null;
+  isAdditional: boolean;
   thresholdPercent: number;
 }): string {
   const stockLabel = `${input.stockName}(${input.stockSymbol})`;
   const currentPriceText = formatPrice(input.triggerPrice);
-  const thresholdText = `${trimPercent(input.thresholdPercent)}%`;
 
   if (input.referencePrice === null || input.referencePrice <= 0) {
     return `${stockLabel} 현재가 ${currentPriceText}입니다.`;
   }
 
   const referencePriceText = formatPrice(input.referencePrice);
+  const changeAmountText = formatPrice(Math.max(0, input.referencePrice - input.triggerPrice));
+  const changePercentText = trimPercent(
+    Math.max(0, ((input.referencePrice - input.triggerPrice) / input.referencePrice) * 100),
+  );
 
   if (input.direction === "rise") {
     return (
       `${stockLabel} 등록 후 최저가 ${referencePriceText} 대비 ` +
-      `${thresholdText} 이상 상승해 현재 ${currentPriceText}입니다.`
+      `${trimPercent(input.thresholdPercent)}% 이상 상승해 현재 ${currentPriceText}입니다.`
+    );
+  }
+
+  if (input.isAdditional) {
+    return (
+      `${stockLabel} 직전 알림 기준가 ${referencePriceText} 대비 ` +
+      `${changePercentText}%(${changeAmountText}) 추가 하락해 현재 ${currentPriceText}입니다.`
     );
   }
 
   return (
     `${stockLabel} 보유 후 최고가 ${referencePriceText} 대비 ` +
-    `${thresholdText} 이상 하락해 현재 ${currentPriceText}입니다.`
+    `${changePercentText}%(${changeAmountText}) 하락해 현재 ${currentPriceText}입니다.`
   );
 }
 
