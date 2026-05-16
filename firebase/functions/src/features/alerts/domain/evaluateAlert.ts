@@ -17,6 +17,8 @@ export function evaluateAlert(input: EvaluateAlertInput): EvaluateAlertResult {
   const dropBase = input.highestPriceSinceOwned ?? null;
 
   const shouldTriggerRise =
+    (input.averagePurchasePrice === null ||
+      input.averagePurchasePrice === undefined) &&
     riseBase !== null &&
     riseBase > 0 &&
     input.currentPrice >= riseBase * (1 + input.riseThresholdPercent / 100);
@@ -33,4 +35,3 @@ export function evaluateAlert(input: EvaluateAlertInput): EvaluateAlertResult {
     shouldTriggerDrop,
   };
 }
-
