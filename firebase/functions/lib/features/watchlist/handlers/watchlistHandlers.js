@@ -4,6 +4,7 @@ exports.updateCurrentUserAlertSettings = exports.registerCurrentDeviceToken = ex
 const https_1 = require("firebase-functions/v2/https");
 const env_1 = require("../../../config/env");
 const logger_1 = require("../../../core/logger/logger");
+const requestValidation_1 = require("../../../core/http/requestValidation");
 const userProfileRepository_1 = require("../data/userProfileRepository");
 const deviceTokenRepository_1 = require("../data/deviceTokenRepository");
 const watchlistRepository_1 = require("../data/watchlistRepository");
@@ -63,14 +64,12 @@ exports.listCurrentUserWatchlistWithQuotes = (0, https_1.onCall)({ region: env_1
 exports.upsertCurrentUserWatchlistItem = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     try {
         const uid = requireUid(request.auth?.uid);
-        const { stockSymbol, stockName } = request.data;
-        if (!stockSymbol?.trim() || !stockName?.trim()) {
-            throw new https_1.HttpsError("invalid-argument", "stockSymbol and stockName are required.");
-        }
+        const stockSymbol = (0, requestValidation_1.requireTrimmedString)(request.data.stockSymbol, "stockSymbol");
+        const stockName = (0, requestValidation_1.requireTrimmedString)(request.data.stockName, "stockName");
         return (0, watchlistRepository_1.upsertWatchlistItem)(uid, {
-            stockSymbol: stockSymbol.trim(),
-            stockName: stockName.trim(),
-            market: request.data.market?.trim(),
+            stockSymbol,
+            stockName,
+            market: (0, requestValidation_1.normalizeTrimmedString)(request.data.market),
             averagePurchasePrice: request.data.averagePurchasePrice ?? null,
             notificationsEnabled: request.data.notificationsEnabled,
         });
@@ -84,10 +83,7 @@ exports.upsertCurrentUserWatchlistItem = (0, https_1.onCall)({ region: env_1.APP
 });
 exports.deleteCurrentUserWatchlistItem = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
-    const stockSymbol = request.data.stockSymbol?.trim();
-    if (!stockSymbol) {
-        throw new https_1.HttpsError("invalid-argument", "stockSymbol is required.");
-    }
+    const stockSymbol = (0, requestValidation_1.requireTrimmedString)(request.data.stockSymbol, "stockSymbol");
     await (0, watchlistRepository_1.deleteWatchlistItem)(uid, stockSymbol);
     return { success: true };
 });
@@ -97,11 +93,8 @@ exports.getCurrentUserAlertSettings = (0, https_1.onCall)({ region: env_1.APP_RE
 });
 exports.registerCurrentDeviceToken = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
-    const token = request.data.token?.trim();
-    const platform = request.data.platform?.trim();
-    if (!token || !platform) {
-        throw new https_1.HttpsError("invalid-argument", "token and platform are required.");
-    }
+    const token = (0, requestValidation_1.requireTrimmedString)(request.data.token, "token");
+    const platform = (0, requestValidation_1.requireTrimmedString)(request.data.platform, "platform");
     return (0, deviceTokenRepository_1.upsertDeviceToken)(uid, {
         token,
         platform,
@@ -110,13 +103,11 @@ exports.registerCurrentDeviceToken = (0, https_1.onCall)({ region: env_1.APP_REG
 exports.updateCurrentUserAlertSettings = (0, https_1.onCall)({ region: env_1.APP_REGION }, async (request) => {
     const uid = requireUid(request.auth?.uid);
     const input = request.data;
-    if (input.riseThresholdPercent !== undefined &&
-        input.riseThresholdPercent < 0) {
-        throw new https_1.HttpsError("invalid-argument", "riseThresholdPercent must be >= 0.");
+    if (input.riseThresholdPercent !== undefined) {
+        (0, requestValidation_1.requireNonNegativeNumber)(input.riseThresholdPercent, "riseThresholdPercent");
     }
-    if (input.dropThresholdPercent !== undefined &&
-        input.dropThresholdPercent < 0) {
-        throw new https_1.HttpsError("invalid-argument", "dropThresholdPercent must be >= 0.");
+    if (input.dropThresholdPercent !== undefined) {
+        (0, requestValidation_1.requireNonNegativeNumber)(input.dropThresholdPercent, "dropThresholdPercent");
     }
     return (0, userAlertSettingsRepository_1.updateUserAlertSettings)(uid, input);
 });

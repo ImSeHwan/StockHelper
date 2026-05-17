@@ -1,8 +1,9 @@
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { APP_REGION, KIS_APP_KEY, KIS_APP_SECRET } from "../../../config/env";
-import { AppError } from "../../../core/errors/appError";
+import { toAppError } from "../../../core/errors/errorMapping";
 import { logger } from "../../../core/logger/logger";
+import { requireTrimmedString, normalizeTrimmedString } from "../../../core/http/requestValidation";
 import { getOrBuildStockAnalysisSnapshot } from "../services/stockAnalysisSnapshotService";
 
 interface StockAnalysisSnapshotRequest {
@@ -18,16 +19,9 @@ export const getStockAnalysisSnapshot = onCall(
   },
   async (request: { data: StockAnalysisSnapshotRequest }) => {
     try {
-      const stockSymbol = request.data.stockSymbol?.trim();
-      const stockName = request.data.stockName?.trim();
-      const market = request.data.market?.trim();
-
-      if (!stockSymbol || !stockName) {
-        throw new HttpsError(
-          "invalid-argument",
-          "stockSymbol and stockName are required.",
-        );
-      }
+      const stockSymbol = requireTrimmedString(request.data.stockSymbol, "stockSymbol");
+      const stockName = requireTrimmedString(request.data.stockName, "stockName");
+      const market = normalizeTrimmedString(request.data.market);
 
       return await getOrBuildStockAnalysisSnapshot({
         stockSymbol,
@@ -39,14 +33,10 @@ export const getStockAnalysisSnapshot = onCall(
         throw error;
       }
 
-      const appError =
-        error instanceof AppError
-          ? error
-          : new AppError(
-              "Unexpected error while fetching stock analysis snapshot.",
-              "INTERNAL",
-              500,
-            );
+      const appError = toAppError(
+        error,
+        "Unexpected error while fetching stock analysis snapshot.",
+      );
 
       logger.error("getStockAnalysisSnapshot failed", {
         code: appError.code,

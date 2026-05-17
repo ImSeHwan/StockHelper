@@ -5,23 +5,15 @@ import {
   NAVER_NEWS_CLIENT_ID,
   NAVER_NEWS_CLIENT_SECRET,
 } from "../../../config/env";
-import { AppError } from "../../../core/errors/appError";
+import { toAppError } from "../../../core/errors/errorMapping";
 import { logger } from "../../../core/logger/logger";
+import { requireTrimmedString, normalizeTrimmedString } from "../../../core/http/requestValidation";
 import { fetchNaverNews } from "../../../clients/naver_news/naverNewsClient";
 import {
   buildCachedNewsPayload,
   getCachedNews,
   saveCachedNews,
 } from "../data/newsCacheRepository";
-
-function getRequiredParam(searchParams: URLSearchParams, key: string): string {
-  const value = searchParams.get(key)?.trim();
-  if (!value) {
-    throw new AppError(`Missing required query parameter: ${key}`, "INVALID_ARGUMENT", 400);
-  }
-
-  return value;
-}
 
 interface StockNewsRequest {
   stockSymbol?: string;
@@ -33,7 +25,7 @@ async function resolveStockNews(input: {
   stockSymbol: string;
   stockName: string;
   market?: string;
-}): Promise<ReturnType<typeof buildCachedNewsPayload> extends infer T ? T & { cacheHit: boolean } : never> {
+}): Promise<ReturnType<typeof buildCachedNewsPayload> & { cacheHit: boolean }> {
   const stockSymbol = input.stockSymbol.trim();
   const stockName = input.stockName.trim();
   const market = input.market?.trim() || "domestic";
@@ -83,21 +75,21 @@ export const getStockNews = onRequest(
       }
 
       const requestUrl = new URL(request.url, `https://${request.headers.host ?? "localhost"}`);
-      const stockSymbol = getRequiredParam(requestUrl.searchParams, "symbol");
-      const stockName = getRequiredParam(requestUrl.searchParams, "name");
-      const market = requestUrl.searchParams.get("market");
+      const stockSymbol = requireTrimmedString(requestUrl.searchParams.get("symbol"), "symbol");
+      const stockName = requireTrimmedString(requestUrl.searchParams.get("name"), "name");
+      const market = normalizeTrimmedString(requestUrl.searchParams.get("market"));
       const payload = await resolveStockNews({
         stockSymbol,
         stockName,
-        market: market ?? undefined,
+        market,
       });
 
       response.status(200).json(payload);
     } catch (error) {
-      const appError =
-        error instanceof AppError
-          ? error
-          : new AppError("Unexpected error while fetching stock news.", "INTERNAL", 500);
+      const appError = toAppError(
+        error,
+        "Unexpected error while fetching stock news.",
+      );
 
       logger.error("getStockNews failed", {
         code: appError.code,
@@ -119,16 +111,9 @@ export const getStockNewsCallable = onCall(
   },
   async (request: { data: StockNewsRequest }) => {
     try {
-      const stockSymbol = request.data.stockSymbol?.trim();
-      const stockName = request.data.stockName?.trim();
-      const market = request.data.market?.trim();
-
-      if (!stockSymbol || !stockName) {
-        throw new HttpsError(
-          "invalid-argument",
-          "stockSymbol and stockName are required.",
-        );
-      }
+      const stockSymbol = requireTrimmedString(request.data.stockSymbol, "stockSymbol");
+      const stockName = requireTrimmedString(request.data.stockName, "stockName");
+      const market = normalizeTrimmedString(request.data.market);
 
       return await resolveStockNews({
         stockSymbol,
@@ -140,10 +125,10 @@ export const getStockNewsCallable = onCall(
         throw error;
       }
 
-      const appError =
-        error instanceof AppError
-          ? error
-          : new AppError("Unexpected error while fetching stock news.", "INTERNAL", 500);
+      const appError = toAppError(
+        error,
+        "Unexpected error while fetching stock news.",
+      );
 
       logger.error("getStockNewsCallable failed", {
         code: appError.code,

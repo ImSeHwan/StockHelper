@@ -37,11 +37,41 @@ export async function listQuoteCacheBySymbols(
   const entries = snapshots
     .filter((snapshot) => snapshot.exists)
     .map((snapshot) => {
-      const data = snapshot.data() as QuoteCacheItem;
-      return [snapshot.id, data] as const;
+      return [snapshot.id, normalizeQuoteCacheItem(snapshot.data(), snapshot.id)] as const;
     });
 
   return new Map(entries);
+}
+
+export function normalizeQuoteCacheItem(
+  value: unknown,
+  stockSymbolFallback: string,
+): QuoteCacheItem {
+  const data = (value ?? {}) as Partial<QuoteCacheItem>;
+
+  return {
+    stockSymbol:
+      typeof data.stockSymbol === "string" && data.stockSymbol.trim().length > 0
+        ? data.stockSymbol.trim()
+        : stockSymbolFallback,
+    currentPrice: typeof data.currentPrice === "number" ? data.currentPrice : 0,
+    currentPriceAsOf:
+      typeof data.currentPriceAsOf === "string" && data.currentPriceAsOf.trim().length > 0
+        ? data.currentPriceAsOf
+        : new Date().toISOString(),
+    currentDayHighPrice:
+      typeof data.currentDayHighPrice === "number" ? data.currentDayHighPrice : null,
+    currentDayLowPrice:
+      typeof data.currentDayLowPrice === "number" ? data.currentDayLowPrice : null,
+    per: typeof data.per === "number" ? data.per : null,
+    pbr: typeof data.pbr === "number" ? data.pbr : null,
+    marketCap: typeof data.marketCap === "number" ? data.marketCap : null,
+    volume: typeof data.volume === "number" ? data.volume : null,
+    updatedAt:
+      typeof data.updatedAt === "string" && data.updatedAt.trim().length > 0
+        ? data.updatedAt
+        : new Date().toISOString(),
+  };
 }
 
 export async function upsertQuoteCacheItems(

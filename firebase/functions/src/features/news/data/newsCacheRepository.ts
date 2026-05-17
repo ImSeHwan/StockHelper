@@ -25,7 +25,7 @@ export async function getCachedNews(
     return null;
   }
 
-  return data;
+  return normalizeCachedNewsPayload(data, market, stockSymbol);
 }
 
 export async function saveCachedNews(payload: CachedNewsPayload): Promise<void> {
@@ -61,3 +61,42 @@ export function buildCachedNewsPayload(input: {
   };
 }
 
+export function normalizeCachedNewsPayload(
+  value: unknown,
+  marketFallback: string,
+  stockSymbolFallback: string,
+): CachedNewsPayload {
+  const data = (value ?? {}) as Partial<CachedNewsPayload>;
+
+  return {
+    stockSymbol:
+      typeof data.stockSymbol === "string" && data.stockSymbol.trim().length > 0
+        ? data.stockSymbol.trim()
+        : stockSymbolFallback,
+    stockName:
+      typeof data.stockName === "string" && data.stockName.trim().length > 0
+        ? data.stockName.trim()
+        : stockSymbolFallback,
+    market:
+      typeof data.market === "string" && data.market.trim().length > 0
+        ? data.market.trim()
+        : marketFallback,
+    query:
+      typeof data.query === "string" && data.query.trim().length > 0
+        ? data.query.trim()
+        : "",
+    articles: Array.isArray(data.articles) ? data.articles : [],
+    fetchedAt:
+      typeof data.fetchedAt === "string" && data.fetchedAt.trim().length > 0
+        ? data.fetchedAt
+        : new Date().toISOString(),
+    expiresAt:
+      typeof data.expiresAt === "string" && data.expiresAt.trim().length > 0
+        ? data.expiresAt
+        : new Date().toISOString(),
+    source:
+      typeof data.source === "string" && data.source.trim().length > 0
+        ? data.source
+        : "unknown",
+  };
+}

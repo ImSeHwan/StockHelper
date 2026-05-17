@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.listQuoteCacheBySymbols = listQuoteCacheBySymbols;
+exports.normalizeQuoteCacheItem = normalizeQuoteCacheItem;
 exports.upsertQuoteCacheItems = upsertQuoteCacheItems;
 const admin_1 = require("../../../shared/firestore/admin");
 const collections_1 = require("../../../shared/firestore/collections");
@@ -15,10 +16,30 @@ async function listQuoteCacheBySymbols(stockSymbols) {
     const entries = snapshots
         .filter((snapshot) => snapshot.exists)
         .map((snapshot) => {
-        const data = snapshot.data();
-        return [snapshot.id, data];
+        return [snapshot.id, normalizeQuoteCacheItem(snapshot.data(), snapshot.id)];
     });
     return new Map(entries);
+}
+function normalizeQuoteCacheItem(value, stockSymbolFallback) {
+    const data = (value ?? {});
+    return {
+        stockSymbol: typeof data.stockSymbol === "string" && data.stockSymbol.trim().length > 0
+            ? data.stockSymbol.trim()
+            : stockSymbolFallback,
+        currentPrice: typeof data.currentPrice === "number" ? data.currentPrice : 0,
+        currentPriceAsOf: typeof data.currentPriceAsOf === "string" && data.currentPriceAsOf.trim().length > 0
+            ? data.currentPriceAsOf
+            : new Date().toISOString(),
+        currentDayHighPrice: typeof data.currentDayHighPrice === "number" ? data.currentDayHighPrice : null,
+        currentDayLowPrice: typeof data.currentDayLowPrice === "number" ? data.currentDayLowPrice : null,
+        per: typeof data.per === "number" ? data.per : null,
+        pbr: typeof data.pbr === "number" ? data.pbr : null,
+        marketCap: typeof data.marketCap === "number" ? data.marketCap : null,
+        volume: typeof data.volume === "number" ? data.volume : null,
+        updatedAt: typeof data.updatedAt === "string" && data.updatedAt.trim().length > 0
+            ? data.updatedAt
+            : new Date().toISOString(),
+    };
 }
 async function upsertQuoteCacheItems(quotes) {
     if (quotes.size === 0) {

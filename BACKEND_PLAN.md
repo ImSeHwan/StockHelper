@@ -15,62 +15,62 @@
 ## 작업 순서 체크리스트
 
 ### 0. 준비
-- [ ] Flutter 프로젝트 생성
-- [ ] Firebase 프로젝트 생성
-- [ ] Android 앱 등록
-- [ ] iOS 앱 등록
-- [ ] Firebase CLI 로그인
-- [ ] 프로젝트 로컬 초기화
-- [ ] `Secret.md` 기반 시크릿 목록 정리
-- [ ] `.gitignore`에 민감 정보 파일 제외 규칙 추가
+- [x] Flutter 프로젝트 생성
+- [x] Firebase 프로젝트 생성
+- [x] Android 앱 등록
+- [x] iOS 앱 등록
+- [x] Firebase CLI 로그인
+- [x] 프로젝트 로컬 초기화
+- [x] `Secret.md` 기반 시크릿 목록 정리
+- [x] `.gitignore`에 민감 정보 파일 제외 규칙 추가
 
 ### 1. Firebase 기본 세팅
-- [ ] Firebase Authentication 활성화
-- [ ] 이메일/비밀번호 로그인 활성화
-- [ ] Cloud Firestore 생성
-- [ ] Cloud Functions 초기화
-- [ ] Firebase Cloud Messaging 설정
-- [ ] 앱 환경별 Firebase 설정 파일 연결
+- [x] Firebase Authentication 활성화
+- [x] 이메일/비밀번호 로그인 활성화
+- [x] Cloud Firestore 생성
+- [x] Cloud Functions 초기화
+- [x] Firebase Cloud Messaging 설정
+- [x] 앱 환경별 Firebase 설정 파일 연결
 
 ### 2. Firestore 데이터 구조 세팅
-- [ ] 사용자 기본 문서 구조 정의
-- [ ] 관심종목 문서 구조 정의
-- [ ] 사용자 알림 설정 문서 구조 정의
-- [ ] 뉴스 캐시 문서 구조 정의
-- [ ] 알림 이력 문서 구조 정의
-- [ ] 인덱스 필요 여부 정리
-- [ ] 보안 규칙 초안 작성
+- [x] 사용자 기본 문서 구조 정의
+- [x] 관심종목 문서 구조 정의
+- [x] 사용자 알림 설정 문서 구조 정의
+- [x] 뉴스 캐시 문서 구조 정의
+- [x] 알림 이력 문서 구조 정의
+- [x] 인덱스 필요 여부 정리
+- [x] 보안 규칙 초안 작성
 
 ### 3. Functions 기본 구조 세팅
-- [ ] TypeScript 기반 Functions 프로젝트 구성
-- [ ] 공통 환경 변수 로더 구성
-- [ ] 공통 에러 응답 형식 정의
-- [ ] 외부 API 클라이언트 추상화 구조 정의
-- [ ] 로깅 규칙 정의
-- [ ] 배포 스크립트 초안 구성
+- [x] TypeScript 기반 Functions 프로젝트 구성
+- [x] 공통 환경 변수 로더 구성
+- [x] 공통 에러 응답 형식 정의
+- [x] 외부 API 클라이언트 추상화 구조 정의
+- [x] 로깅 규칙 정의
+- [x] 배포 스크립트 초안 구성
 
 ### 4. 1차 백엔드 기능 구현
-- [ ] 뉴스 조회 HTTP 함수 구현
-- [ ] 뉴스 캐시 저장/조회 구현
-- [ ] 관심종목 CRUD용 서버 구조 범위 결정
-- [ ] 가격 조회용 KIS 클라이언트 초안 구현
-- [ ] 가격 감시 스케줄 함수 뼈대 구현
-- [ ] 알림 판정 순수 로직 초안 구현
-- [ ] FCM 발송 함수 초안 구현
+- [x] 뉴스 조회 HTTP 함수 구현
+- [x] 뉴스 캐시 저장/조회 구현
+- [x] 관심종목 CRUD용 서버 구조 범위 결정
+- [x] 가격 조회용 KIS 클라이언트 초안 구현
+- [x] 가격 감시 스케줄 함수 뼈대 구현
+- [x] 알림 판정 순수 로직 초안 구현
+- [x] FCM 발송 함수 초안 구현
 
 ### 5. 검증
 - [ ] 로컬 에뮬레이터 실행 확인
-- [ ] 뉴스 API 수동 호출 테스트
-- [ ] Firestore 읽기/쓰기 테스트
-- [ ] 스케줄 함수 로직 단위 테스트
+- [x] 뉴스 API 수동 호출 테스트
+- [x] Firestore 읽기/쓰기 테스트
+- [x] 스케줄 함수 로직 단위 테스트
 - [ ] 인증된 사용자 기준 보안 규칙 테스트
-- [ ] 1개 종목 기준 알림 흐름 점검
+- [x] 1개 종목 기준 알림 흐름 점검
 
 ### 6. 앱 연결 준비
-- [ ] Flutter에서 사용할 API 응답 스키마 확정
-- [ ] 에러 코드 규약 확정
-- [ ] 클라이언트 저장 데이터와 서버 문서 매핑 정리
-- [ ] 로그인 후 첫 화면 데이터 흐름 정리
+- [x] Flutter에서 사용할 API 응답 스키마 확정
+- [x] 에러 코드 규약 확정
+- [x] 클라이언트 저장 데이터와 서버 문서 매핑 정리
+- [x] 로그인 후 첫 화면 데이터 흐름 정리
 
 ## Firebase 초기 구조
 
@@ -102,6 +102,7 @@ StockHelper/
           env.ts
         core/
           errors/
+          http/
           logger/
           utils/
         clients/
@@ -119,9 +120,12 @@ StockHelper/
           watchlist/
             domain/
             data/
+          quotes/
+            data/
         shared/
           firestore/
           dto/
+        tests/
 ```
 
 ### Functions 레이어 원칙
@@ -130,6 +134,8 @@ StockHelper/
 - `data`: Firestore, 외부 API 연동
 - `clients`: KIS, 네이버 뉴스 API 클라이언트
 - `shared`: 공통 DTO, Firestore helper, 응답 포맷
+- `core/http`: 요청 검증과 입력 정규화 같은 경계 처리
+- `tests`: 순수 로직과 정규화 함수 단위 테스트
 
 ## Firestore 초기 구조
 
@@ -241,6 +247,23 @@ device_tokens/{uid}/tokens/{tokenId}
 - 실제 매매 연동
 - 복잡한 포트폴리오 분석
 
+## 현재 구현 현황
+
+### 이미 구현된 흐름
+- Firebase Authentication, Firestore, Functions, FCM 기반 백엔드 골격이 연결되어 있다.
+- 뉴스 조회는 서버리스 프록시와 종목별 공유 캐시 구조로 동작한다.
+- 종목 검색은 검색 버튼 기반 서버 검색 API로 동작한다.
+- 관심종목 CRUD, 알림 설정, 디바이스 토큰 저장 경로가 연결되어 있다.
+- 가격 조회와 알림 판정은 서버 주기 작업 기준으로 동작한다.
+- `runPriceAlertSweep`는 스케줄 진입점과 실행 로직으로 분리되어 있다.
+- 가격 알림 판정과 분석/캐시 정규화는 순수 함수로 분리되어 단위 테스트가 가능하다.
+
+### 남은 보강 영역
+- 실제 운영 트래픽 기준의 스케줄/알림 검증
+- 통합 테스트와 Firestore 규칙 검증
+- 알림 수신 UX와 최근 검색어 UX
+- 검색 공급자와 캐시의 장기 안정성 관찰
+
 ## 1차 완료 기준
 - Firebase Authentication으로 회원가입/로그인이 동작한다.
 - Firestore에 사용자와 관심종목 문서를 저장할 수 있다.
@@ -249,6 +272,7 @@ device_tokens/{uid}/tokens/{tokenId}
 - 스케줄 함수가 등록 종목 집합을 읽어 가격 조회 대상을 만들 수 있다.
 - 가격 감시 로직이 순수 함수로 분리되어 테스트 가능하다.
 - FCM 발송 경로가 코드상 연결되어 있다.
+- 현재까지 핵심 경로는 대부분 구현되었고, 남은 것은 운영 검증과 통합 테스트다.
 
 ## 구현 우선순위
 1. Firebase 초기화와 인증

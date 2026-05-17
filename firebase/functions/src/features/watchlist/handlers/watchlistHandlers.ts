@@ -2,6 +2,11 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 import { APP_REGION } from "../../../config/env";
 import { logger } from "../../../core/logger/logger";
+import {
+  normalizeTrimmedString,
+  requireNonNegativeNumber,
+  requireTrimmedString,
+} from "../../../core/http/requestValidation";
 import { ensureUserProfile } from "../data/userProfileRepository";
 import { upsertDeviceToken } from "../data/deviceTokenRepository";
 import {
@@ -100,16 +105,13 @@ export const upsertCurrentUserWatchlistItem = onCall(
   async (request: { auth?: { uid?: string }; data: UpsertWatchlistRequest }) => {
     try {
       const uid = requireUid(request.auth?.uid);
-      const { stockSymbol, stockName } = request.data;
-
-      if (!stockSymbol?.trim() || !stockName?.trim()) {
-        throw new HttpsError("invalid-argument", "stockSymbol and stockName are required.");
-      }
+      const stockSymbol = requireTrimmedString(request.data.stockSymbol, "stockSymbol");
+      const stockName = requireTrimmedString(request.data.stockName, "stockName");
 
       return upsertWatchlistItem(uid, {
-        stockSymbol: stockSymbol.trim(),
-        stockName: stockName.trim(),
-        market: request.data.market?.trim(),
+        stockSymbol,
+        stockName,
+        market: normalizeTrimmedString(request.data.market),
         averagePurchasePrice: request.data.averagePurchasePrice ?? null,
         notificationsEnabled: request.data.notificationsEnabled,
       });
@@ -126,11 +128,7 @@ export const deleteCurrentUserWatchlistItem = onCall(
   { region: APP_REGION },
   async (request: { auth?: { uid?: string }; data: { stockSymbol?: string } }) => {
     const uid = requireUid(request.auth?.uid);
-    const stockSymbol = request.data.stockSymbol?.trim();
-
-    if (!stockSymbol) {
-      throw new HttpsError("invalid-argument", "stockSymbol is required.");
-    }
+    const stockSymbol = requireTrimmedString(request.data.stockSymbol, "stockSymbol");
 
     await deleteWatchlistItem(uid, stockSymbol);
     return { success: true };
@@ -146,12 +144,8 @@ export const registerCurrentDeviceToken = onCall(
   { region: APP_REGION },
   async (request: { auth?: { uid?: string }; data: RegisterDeviceTokenRequest }) => {
     const uid = requireUid(request.auth?.uid);
-    const token = request.data.token?.trim();
-    const platform = request.data.platform?.trim();
-
-    if (!token || !platform) {
-      throw new HttpsError("invalid-argument", "token and platform are required.");
-    }
+    const token = requireTrimmedString(request.data.token, "token");
+    const platform = requireTrimmedString(request.data.platform, "platform");
 
     return upsertDeviceToken(uid, {
       token,
@@ -166,18 +160,12 @@ export const updateCurrentUserAlertSettings = onCall(
     const uid = requireUid(request.auth?.uid);
     const input = request.data;
 
-    if (
-      input.riseThresholdPercent !== undefined &&
-      input.riseThresholdPercent < 0
-    ) {
-      throw new HttpsError("invalid-argument", "riseThresholdPercent must be >= 0.");
+    if (input.riseThresholdPercent !== undefined) {
+      requireNonNegativeNumber(input.riseThresholdPercent, "riseThresholdPercent");
     }
 
-    if (
-      input.dropThresholdPercent !== undefined &&
-      input.dropThresholdPercent < 0
-    ) {
-      throw new HttpsError("invalid-argument", "dropThresholdPercent must be >= 0.");
+    if (input.dropThresholdPercent !== undefined) {
+      requireNonNegativeNumber(input.dropThresholdPercent, "dropThresholdPercent");
     }
 
     return updateUserAlertSettings(uid, input);

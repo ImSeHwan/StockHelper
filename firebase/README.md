@@ -19,4 +19,10 @@ firebase emulators:start
 
 ## Current Exports
 - `getStockNews`: HTTP function for stock news lookup with shared cache.
-- `runPriceAlertSweep`: scheduled function skeleton for price tracking and alerts.
+- `getStockNewsCallable`: callable variant of the stock news lookup.
+- `getStockAnalysisSnapshot`: callable function for KIS-derived analysis snapshots.
+- `getStockDailyCandles`: callable function for daily candle data.
+- `searchStocks`: callable function for stock search.
+- `runPriceAlertSweep`: scheduled function entry point for price tracking and alerts.
+- `ensureCurrentUserProfile`, `listCurrentUserWatchlist`, `listCurrentUserWatchlistWithQuotes`, `upsertCurrentUserWatchlistItem`, `deleteCurrentUserWatchlistItem`, `getCurrentUserAlertSettings`, `updateCurrentUserAlertSettings`, `registerCurrentDeviceToken`: user watchlist and alert management callables.
+- The price alert sweep logic is split into a job file and pure logic helpers for testing.

@@ -17,7 +17,7 @@ import type {
 export async function listWatchlistItems(uid: string): Promise<WatchlistItem[]> {
   const snapshot = await watchlistCollection(uid).orderBy("addedAt", "asc").get();
 
-  return snapshot.docs.map((doc) => doc.data() as WatchlistItem);
+  return snapshot.docs.map((doc) => normalizeWatchlistItem(doc.data(), doc.id));
 }
 
 export async function upsertWatchlistItem(
@@ -34,7 +34,7 @@ export async function upsertWatchlistItem(
       ? (trackedSymbolSnapshot.data() as TrackedSymbolItem)
       : null;
     const now = new Date().toISOString();
-    const existing = snapshot.data() as WatchlistItem | undefined;
+    const existing = snapshot.exists ? normalizeWatchlistItem(snapshot.data(), input.stockSymbol) : undefined;
 
     const watchlistItem: WatchlistItem = {
       stockSymbol: input.stockSymbol,
@@ -104,4 +104,52 @@ function normalizeNullableNumber(value: unknown): number | null {
 
 function normalizeNullableString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+export function normalizeWatchlistItem(
+  value: unknown,
+  stockSymbolFallback: string,
+): WatchlistItem {
+  const data = (value ?? {}) as Partial<WatchlistItem>;
+
+  return {
+    stockSymbol:
+      typeof data.stockSymbol === "string" && data.stockSymbol.trim().length > 0
+        ? data.stockSymbol.trim()
+        : stockSymbolFallback,
+    stockName:
+      typeof data.stockName === "string" && data.stockName.trim().length > 0
+        ? data.stockName.trim()
+        : stockSymbolFallback,
+    market:
+      typeof data.market === "string" && data.market.trim().length > 0
+        ? data.market.trim()
+        : "domestic",
+    addedAt:
+      typeof data.addedAt === "string" && data.addedAt.trim().length > 0
+        ? data.addedAt
+        : new Date().toISOString(),
+    averagePurchasePrice: normalizeNullableNumber(data.averagePurchasePrice),
+    currentPrice: normalizeNullableNumber(data.currentPrice),
+    currentPriceAsOf: normalizeNullableString(data.currentPriceAsOf),
+    currentDayHighPrice: normalizeNullableNumber(data.currentDayHighPrice),
+    currentDayLowPrice: normalizeNullableNumber(data.currentDayLowPrice),
+    per: normalizeNullableNumber(data.per),
+    pbr: normalizeNullableNumber(data.pbr),
+    marketCap: normalizeNullableNumber(data.marketCap),
+    volume: normalizeNullableNumber(data.volume),
+    lowestPriceSinceAdded: normalizeNullableNumber(data.lowestPriceSinceAdded),
+    highestPriceSinceOwned: normalizeNullableNumber(data.highestPriceSinceOwned),
+    lastRiseAlertTriggeredAt: normalizeNullableString(data.lastRiseAlertTriggeredAt),
+    lastRiseAlertReferencePrice: normalizeNullableNumber(
+      data.lastRiseAlertReferencePrice,
+    ),
+    lastDropAlertTriggeredAt: normalizeNullableString(data.lastDropAlertTriggeredAt),
+    lastDropAlertReferencePrice: normalizeNullableNumber(
+      data.lastDropAlertReferencePrice,
+    ),
+    notificationsEnabled: typeof data.notificationsEnabled === "boolean"
+      ? data.notificationsEnabled
+      : true,
+  };
 }
