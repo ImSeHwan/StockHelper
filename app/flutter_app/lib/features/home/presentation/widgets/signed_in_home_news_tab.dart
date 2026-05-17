@@ -39,6 +39,9 @@ class SignedInHomeNewsTab extends StatelessWidget {
               description: '관심종목 목록을 먼저 불러와야 뉴스 탭을 구성할 수 있습니다.',
               detail: snapshot.error.toString(),
               accentColor: const Color(0xFF8C3124),
+              embedInScaffold: false,
+              actionLabel: '다시 시도',
+              onAction: () => onRefresh(null),
             ),
           );
         }
@@ -139,6 +142,9 @@ class SignedInHomeNewsTab extends StatelessWidget {
                       description: '선택한 종목의 최신 뉴스를 불러오지 못했습니다.',
                       detail: newsSnapshot.error.toString(),
                       accentColor: const Color(0xFF8C3124),
+                      embedInScaffold: false,
+                      actionLabel: '다시 시도',
+                      onAction: selectedItem == null ? null : () => onRefresh(selectedItem),
                     );
                   }
 

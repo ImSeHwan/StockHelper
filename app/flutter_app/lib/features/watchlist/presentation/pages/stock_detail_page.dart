@@ -121,6 +121,26 @@ class _StockDetailPageState extends State<StockDetailPage> {
     }
   }
 
+  Future<void> _reloadAnalysisSnapshot() async {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _analysisSnapshotFuture = _loadAnalysisSnapshot();
+    });
+  }
+
+  Future<void> _reloadTechnicalSignal() async {
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _technicalSignalFuture = _loadTechnicalSignal();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return StockDetailView(
@@ -129,6 +149,8 @@ class _StockDetailPageState extends State<StockDetailPage> {
       technicalSignalFuture: _technicalSignalFuture,
       isSaving: _isSaving,
       onEdit: _editWatchlistItem,
+      onRetryAnalysis: _reloadAnalysisSnapshot,
+      onRetryTechnicalSignal: _reloadTechnicalSignal,
     );
   }
 }

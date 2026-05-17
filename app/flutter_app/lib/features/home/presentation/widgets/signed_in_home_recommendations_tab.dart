@@ -43,6 +43,9 @@ class _SignedInHomeRecommendationsTabState
               description: '추천 배치 결과를 읽는 중 오류가 발생했습니다.',
               detail: snapshot.error.toString(),
               accentColor: const Color(0xFF8C3124),
+              embedInScaffold: false,
+              actionLabel: '다시 시도',
+              onAction: widget.onRefresh,
             ),
           );
         }

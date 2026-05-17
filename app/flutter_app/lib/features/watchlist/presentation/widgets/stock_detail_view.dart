@@ -13,6 +13,8 @@ class StockDetailView extends StatelessWidget {
     required this.technicalSignalFuture,
     required this.isSaving,
     required this.onEdit,
+    required this.onRetryAnalysis,
+    required this.onRetryTechnicalSignal,
   });
 
   final WatchlistItemViewData item;
@@ -20,6 +22,8 @@ class StockDetailView extends StatelessWidget {
   final Future<TechnicalSignal?> technicalSignalFuture;
   final bool isSaving;
   final Future<void> Function() onEdit;
+  final Future<void> Function() onRetryAnalysis;
+  final Future<void> Function() onRetryTechnicalSignal;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +100,7 @@ class StockDetailView extends StatelessWidget {
                             child: _OverviewTab(
                               item: item,
                               technicalSignalFuture: technicalSignalFuture,
+                              onRetryTechnicalSignal: onRetryTechnicalSignal,
                             ),
                           ),
                           _TabScrollView(
@@ -111,6 +116,7 @@ class StockDetailView extends StatelessWidget {
                                     ?.supplyTrend
                                     .foreignBrokerPurchaseTrend,
                               ],
+                              onRetry: onRetryAnalysis,
                             ),
                           ),
                           _TabScrollView(
@@ -124,6 +130,7 @@ class StockDetailView extends StatelessWidget {
                                 analysis?.programTrade.programTradeByStock,
                                 analysis?.programTrade.programTradeByStockDaily,
                               ],
+                              onRetry: onRetryAnalysis,
                             ),
                           ),
                         ],
@@ -358,10 +365,15 @@ class _QuickStatCard extends StatelessWidget {
 }
 
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({required this.item, required this.technicalSignalFuture});
+  const _OverviewTab({
+    required this.item,
+    required this.technicalSignalFuture,
+    required this.onRetryTechnicalSignal,
+  });
 
   final WatchlistItemViewData item;
   final Future<TechnicalSignal?> technicalSignalFuture;
+  final Future<void> Function() onRetryTechnicalSignal;
 
   @override
   Widget build(BuildContext context) {
@@ -376,6 +388,7 @@ class _OverviewTab extends StatelessWidget {
               showError:
                   snapshot.connectionState == ConnectionState.done &&
                   snapshot.hasError,
+              onRetry: onRetryTechnicalSignal,
             );
           },
         ),
@@ -446,11 +459,13 @@ class _TechnicalSignalCard extends StatelessWidget {
     required this.signal,
     required this.loading,
     required this.showError,
+    required this.onRetry,
   });
 
   final TechnicalSignal? signal;
   final bool loading;
   final bool showError;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -461,10 +476,18 @@ class _TechnicalSignalCard extends StatelessWidget {
     if (showError) {
       return _SectionCard(
         title: '기술적 분석 참고 신호',
-        children: const [
-          Text(
+        children: [
+          const Text(
             '일봉 데이터를 불러오지 못해 신호를 계산하지 못했습니다.',
             style: TextStyle(color: Color(0xFF667085), height: 1.5),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('다시 시도'),
+            ),
           ),
         ],
       );
@@ -782,12 +805,14 @@ class _AnalysisTab extends StatelessWidget {
     required this.loading,
     required this.showError,
     required this.sections,
+    required this.onRetry,
   });
 
   final String title;
   final bool loading;
   final bool showError;
   final List<StockAnalysisSection?> sections;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -798,8 +823,19 @@ class _AnalysisTab extends StatelessWidget {
     if (showError) {
       return _SectionCard(
         title: title,
-        children: const [
-          Text('데이터를 불러오지 못했습니다.', style: TextStyle(color: Colors.grey)),
+        children: [
+          const Text(
+            '데이터를 불러오지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.',
+            style: TextStyle(color: Colors.grey),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('다시 시도'),
+            ),
+          ),
         ],
       );
     }

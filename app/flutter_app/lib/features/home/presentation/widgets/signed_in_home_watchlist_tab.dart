@@ -39,6 +39,9 @@ class SignedInHomeWatchlistTab extends StatelessWidget {
               description: '로그인은 성공했지만 관심종목 목록을 불러오는 중 오류가 발생했습니다.',
               detail: snapshot.error.toString(),
               accentColor: const Color(0xFF8C3124),
+              embedInScaffold: false,
+              actionLabel: '다시 시도',
+              onAction: onRefresh,
             ),
           );
         }
