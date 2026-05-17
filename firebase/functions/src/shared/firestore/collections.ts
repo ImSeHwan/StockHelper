@@ -14,6 +14,8 @@ export const COLLECTIONS = {
   deviceTokenItems: "tokens",
   kisAccessTokens: "kis_access_tokens",
   stockAnalysisSnapshots: "stock_analysis_snapshots",
+  stockRecommendations: "stock_recommendations",
+  stockRecommendationItems: "items",
 } as const;
 
 export function userDoc(uid: string) {
@@ -85,6 +87,16 @@ export function stockAnalysisSnapshotDoc(market: string, stockSymbol: string) {
   return db
     .collection(COLLECTIONS.stockAnalysisSnapshots)
     .doc(`${market}_${stockSymbol}`);
+}
+
+export function currentStockRecommendationsDoc() {
+  return db.collection(COLLECTIONS.stockRecommendations).doc("current");
+}
+
+export function currentStockRecommendationsItemsCollection() {
+  return currentStockRecommendationsDoc().collection(
+    COLLECTIONS.stockRecommendationItems,
+  );
 }
 
 function encodeTokenDocId(token: string): string {

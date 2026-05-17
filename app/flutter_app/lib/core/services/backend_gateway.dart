@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import '../constants/backend_constants.dart';
 import '../models/bootstrap_result.dart';
 import '../models/candle.dart';
+import '../models/stock_recommendation.dart';
 import '../models/stock_analysis_snapshot.dart';
 import '../models/stock_news_article.dart';
 import '../models/stock_search_item.dart';
@@ -167,6 +168,14 @@ class BackendGateway {
         });
     final data = _stringMap(result.data);
     return StockAnalysisSnapshot.fromMap(data);
+  }
+
+  Future<StockRecommendationSnapshot> getCurrentStockRecommendations() async {
+    final result = await _functions
+        .httpsCallable('getCurrentStockRecommendations')
+        .call();
+    final data = _stringMap(result.data);
+    return StockRecommendationSnapshot.fromMap(data);
   }
 
   Future<List<Candle>> getStockDailyCandles({

@@ -158,7 +158,7 @@ class WatchlistRow extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: '삭제',
-                    onPressed: onDelete,
+                    onPressed: () => _confirmDelete(context),
                     icon: const Icon(Icons.delete_outline_rounded),
                   ),
                 ],
@@ -168,6 +168,32 @@ class WatchlistRow extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('관심종목 삭제'),
+          content: Text('${item.stockName} (${item.stockSymbol})을 관심종목에서 삭제할까요?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('삭제'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete == true) {
+      await onDelete();
+    }
   }
 
   String _formatPrice(double value) {

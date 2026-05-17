@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/models/stock_news_article.dart';
+import '../../../core/models/stock_recommendation.dart';
 import '../../../core/models/watchlist_item_view_data.dart';
 import '../../../core/models/watchlist_upsert_request.dart';
 import '../../../core/services/backend_gateway.dart';
@@ -12,6 +13,7 @@ import 'widgets/alert_settings_card.dart';
 import '../../watchlist/presentation/pages/stock_detail_page.dart';
 import '../../watchlist/presentation/pages/stock_search_page.dart';
 import 'widgets/signed_in_home_news_tab.dart';
+import 'widgets/signed_in_home_recommendations_tab.dart';
 import 'widgets/signed_in_home_settings_tab.dart';
 import 'widgets/signed_in_home_watchlist_tab.dart';
 
@@ -32,6 +34,8 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
       _backendGateway.listCurrentUserWatchlistWithQuotes();
   late Future<Map<String, dynamic>> _alertSettingsFuture =
       _backendGateway.getCurrentUserAlertSettings();
+  late Future<StockRecommendationSnapshot> _recommendationsFuture =
+      _backendGateway.getCurrentStockRecommendations();
   String? _selectedNewsStockSymbol;
   Future<StockNewsPayload>? _newsFuture;
   Map<String, dynamic>? _alertSettings;
@@ -49,9 +53,11 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
   Future<void> _refresh() async {
     _refreshWatchlist();
     _refreshAlertSettings();
+    _refreshRecommendations();
     await Future.wait([
       _watchlistFuture,
       _alertSettingsFuture,
+      _recommendationsFuture,
     ]);
   }
 
@@ -70,6 +76,14 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
     });
 
     await _alertSettingsFuture;
+  }
+
+  Future<void> _refreshRecommendations() async {
+    setState(() {
+      _recommendationsFuture = _backendGateway.getCurrentStockRecommendations();
+    });
+
+    await _recommendationsFuture;
   }
 
   Future<void> _refreshNewsTab(WatchlistItemViewData? selectedItem) async {
@@ -182,6 +196,31 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
     );
   }
 
+  Future<void> _openRecommendationDetail(StockRecommendationItem item) async {
+    await _openWatchlistItemDetail(
+      WatchlistItemViewData(
+        stockSymbol: item.stockSymbol,
+        stockName: item.stockName,
+        market: item.market,
+        averagePurchasePrice: null,
+        notificationsEnabled: false,
+        currentPrice: item.currentPrice,
+        currentPriceAsOf: item.updatedAt,
+        currentDayHighPrice: null,
+        currentDayLowPrice: null,
+        per: null,
+        pbr: null,
+        marketCap: item.marketCap,
+        volume: null,
+        addedAt: null,
+        lowestPriceSinceAdded: null,
+        highestPriceSinceOwned: null,
+        lastRiseAlertReferencePrice: null,
+        lastDropAlertReferencePrice: null,
+      ),
+    );
+  }
+
   Future<void> _openAlertSettingsEditor() async {
     final currentSettings = _alertSettings;
     if (currentSettings == null) {
@@ -265,6 +304,11 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
               await _refreshWatchlist();
             },
           ),
+          SignedInHomeRecommendationsTab(
+            recommendationsFuture: _recommendationsFuture,
+            onRefresh: _refreshRecommendations,
+            onOpenDetail: _openRecommendationDetail,
+          ),
           SignedInHomeNewsTab(
             watchlistFuture: _watchlistFuture,
             selectedNewsStockSymbol: _selectedNewsStockSymbol,
@@ -303,6 +347,10 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
             label: '관심종목',
           ),
           NavigationDestination(
+            icon: Icon(Icons.workspace_premium_rounded),
+            label: '추천',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.article_outlined),
             label: '뉴스',
           ),
@@ -318,6 +366,7 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
   List<Widget> _buildAppBarActions() {
     switch (_selectedIndex) {
       case 0:
+      case 1:
         return [
           IconButton(
             tooltip: '새로고침',
@@ -326,6 +375,8 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
           ),
         ];
       case 2:
+        return const [];
+      case 3:
         return [
           IconButton(
             tooltip: '로그아웃',
@@ -343,8 +394,10 @@ class _SignedInHomePageState extends State<SignedInHomePage> {
       case 0:
         return '관심종목';
       case 1:
-        return '뉴스';
+        return '추천';
       case 2:
+        return '뉴스';
+      case 3:
         return '설정';
       default:
         return '종목레이더';

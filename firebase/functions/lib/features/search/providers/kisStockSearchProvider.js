@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.searchStocksFromProvider = searchStocksFromProvider;
+exports.listStocksFromProvider = listStocksFromProvider;
 const adm_zip_1 = __importDefault(require("adm-zip"));
 const iconv_lite_1 = __importDefault(require("iconv-lite"));
 const KIS_MASTER_URLS = [
@@ -40,6 +41,13 @@ async function searchStocksFromProvider(query) {
     })
         .map((entry) => entry.item)
         .slice(0, 20);
+}
+async function listStocksFromProvider(options) {
+    const items = await getMasterItems();
+    if (!options?.market) {
+        return items;
+    }
+    return items.filter((item) => item.market === options.market);
 }
 function getSearchRank(item, normalizedQuery) {
     const symbol = item.symbol.toLowerCase();

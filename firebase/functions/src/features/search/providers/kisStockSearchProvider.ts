@@ -52,6 +52,17 @@ export async function searchStocksFromProvider(query: string): Promise<StockSear
     .slice(0, 20);
 }
 
+export async function listStocksFromProvider(options?: {
+  market?: StockSearchItem["market"];
+}): Promise<StockSearchItem[]> {
+  const items = await getMasterItems();
+  if (!options?.market) {
+    return items;
+  }
+
+  return items.filter((item) => item.market === options.market);
+}
+
 function getSearchRank(item: StockSearchItem, normalizedQuery: string): number | null {
   const symbol = item.symbol.toLowerCase();
   const name = item.name.toLowerCase();

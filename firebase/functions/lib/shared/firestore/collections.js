@@ -15,6 +15,8 @@ exports.deviceTokensCollection = deviceTokensCollection;
 exports.deviceTokenDoc = deviceTokenDoc;
 exports.kisAccessTokenDoc = kisAccessTokenDoc;
 exports.stockAnalysisSnapshotDoc = stockAnalysisSnapshotDoc;
+exports.currentStockRecommendationsDoc = currentStockRecommendationsDoc;
+exports.currentStockRecommendationsItemsCollection = currentStockRecommendationsItemsCollection;
 const admin_1 = require("./admin");
 exports.COLLECTIONS = {
     users: "users",
@@ -30,6 +32,8 @@ exports.COLLECTIONS = {
     deviceTokenItems: "tokens",
     kisAccessTokens: "kis_access_tokens",
     stockAnalysisSnapshots: "stock_analysis_snapshots",
+    stockRecommendations: "stock_recommendations",
+    stockRecommendationItems: "items",
 };
 function userDoc(uid) {
     return admin_1.db.collection(exports.COLLECTIONS.users).doc(uid);
@@ -87,6 +91,12 @@ function stockAnalysisSnapshotDoc(market, stockSymbol) {
     return admin_1.db
         .collection(exports.COLLECTIONS.stockAnalysisSnapshots)
         .doc(`${market}_${stockSymbol}`);
+}
+function currentStockRecommendationsDoc() {
+    return admin_1.db.collection(exports.COLLECTIONS.stockRecommendations).doc("current");
+}
+function currentStockRecommendationsItemsCollection() {
+    return currentStockRecommendationsDoc().collection(exports.COLLECTIONS.stockRecommendationItems);
 }
 function encodeTokenDocId(token) {
     return Buffer.from(token, "utf8").toString("base64url");

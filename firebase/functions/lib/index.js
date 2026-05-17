@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.upsertCurrentUserWatchlistItem = exports.updateCurrentUserAlertSettings = exports.registerCurrentDeviceToken = exports.listCurrentUserWatchlistWithQuotes = exports.listCurrentUserWatchlist = exports.getCurrentUserAlertSettings = exports.ensureCurrentUserProfile = exports.deleteCurrentUserWatchlistItem = exports.runPriceAlertSweep = exports.runStockAnalysisSnapshotSweep = exports.searchStocks = exports.getStockDailyCandles = exports.getStockAnalysisSnapshot = exports.getStockNewsCallable = exports.getStockNews = void 0;
+exports.upsertCurrentUserWatchlistItem = exports.updateCurrentUserAlertSettings = exports.registerCurrentDeviceToken = exports.listCurrentUserWatchlistWithQuotes = exports.listCurrentUserWatchlist = exports.getCurrentUserAlertSettings = exports.ensureCurrentUserProfile = exports.deleteCurrentUserWatchlistItem = exports.runPriceAlertSweep = exports.runStockRecommendationSweep = exports.runStockAnalysisSnapshotSweep = exports.searchStocks = exports.getCurrentStockRecommendations = exports.getStockDailyCandles = exports.getStockAnalysisSnapshot = exports.getStockNewsCallable = exports.getStockNews = void 0;
 var getStockNews_1 = require("./features/news/handlers/getStockNews");
 Object.defineProperty(exports, "getStockNews", { enumerable: true, get: function () { return getStockNews_1.getStockNews; } });
 var getStockNews_2 = require("./features/news/handlers/getStockNews");
@@ -9,10 +9,14 @@ var getStockAnalysisSnapshot_1 = require("./features/analysis/handlers/getStockA
 Object.defineProperty(exports, "getStockAnalysisSnapshot", { enumerable: true, get: function () { return getStockAnalysisSnapshot_1.getStockAnalysisSnapshot; } });
 var getStockDailyCandles_1 = require("./features/analysis/handlers/getStockDailyCandles");
 Object.defineProperty(exports, "getStockDailyCandles", { enumerable: true, get: function () { return getStockDailyCandles_1.getStockDailyCandles; } });
+var getCurrentStockRecommendations_1 = require("./features/recommendations/handlers/getCurrentStockRecommendations");
+Object.defineProperty(exports, "getCurrentStockRecommendations", { enumerable: true, get: function () { return getCurrentStockRecommendations_1.getCurrentStockRecommendations; } });
 var searchStocks_1 = require("./features/search/handlers/searchStocks");
 Object.defineProperty(exports, "searchStocks", { enumerable: true, get: function () { return searchStocks_1.searchStocks; } });
 var runStockAnalysisSnapshotSweep_1 = require("./features/analysis/jobs/runStockAnalysisSnapshotSweep");
 Object.defineProperty(exports, "runStockAnalysisSnapshotSweep", { enumerable: true, get: function () { return runStockAnalysisSnapshotSweep_1.runStockAnalysisSnapshotSweep; } });
+var runStockRecommendationSweep_1 = require("./features/recommendations/jobs/runStockRecommendationSweep");
+Object.defineProperty(exports, "runStockRecommendationSweep", { enumerable: true, get: function () { return runStockRecommendationSweep_1.runStockRecommendationSweep; } });
 var runPriceAlertSweep_1 = require("./features/alerts/jobs/runPriceAlertSweep");
 Object.defineProperty(exports, "runPriceAlertSweep", { enumerable: true, get: function () { return runPriceAlertSweep_1.runPriceAlertSweep; } });
 var watchlistHandlers_1 = require("./features/watchlist/handlers/watchlistHandlers");
