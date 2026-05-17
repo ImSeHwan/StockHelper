@@ -8,8 +8,8 @@ String formatAnalysisMetricValue(String value) {
     final sign = trimmed.startsWith('-')
         ? '-'
         : trimmed.startsWith('+')
-            ? '+'
-            : '';
+        ? '+'
+        : '';
     final numberPart = trimmed
         .replaceFirst(RegExp(r'^[+-]'), '')
         .replaceAll('주', '')
@@ -26,8 +26,8 @@ String formatAnalysisMetricValue(String value) {
     final sign = trimmed.startsWith('-')
         ? '-'
         : trimmed.startsWith('+')
-            ? '+'
-            : '';
+        ? '+'
+        : '';
     final numberPart = trimmed
         .replaceFirst(RegExp(r'^[+-]'), '')
         .replaceAll('원', '')
@@ -48,10 +48,7 @@ String formatAnalysisSummary(String sectionTitle, String summary) {
     return summary;
   }
 
-  return summary
-      .split(' / ')
-      .map(_formatProgramSummarySegment)
-      .join(' / ');
+  return summary.split(' / ').map(_formatProgramSummarySegment).join(' / ');
 }
 
 String formatPrice(double? value) {
@@ -121,6 +118,25 @@ String formatCompactDate(String? value) {
   }
 
   return '${value.substring(0, 4)}-${value.substring(4, 6)}-${value.substring(6, 8)}';
+}
+
+String formatCompactDateFromDateTime(DateTime? value) {
+  if (value == null) {
+    return '-';
+  }
+
+  final local = value.toLocal();
+  return '${local.year.toString().padLeft(4, '0')}-'
+      '${local.month.toString().padLeft(2, '0')}-'
+      '${local.day.toString().padLeft(2, '0')}';
+}
+
+String formatPercent(double? value, {int fractionDigits = 1}) {
+  if (value == null) {
+    return '-';
+  }
+
+  return '${value.toStringAsFixed(fractionDigits).replaceFirst(RegExp(r'\.?0+$'), '')}%';
 }
 
 String _formatCompactNumber(double value, {required bool quantity}) {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/stock_analysis_snapshot.dart';
+import '../../../../core/models/technical_signal.dart';
 import '../../../../core/models/watchlist_item_view_data.dart';
 import '../../../../core/services/backend_gateway.dart';
+import '../../../../core/services/technical_analysis_service.dart';
 import '../widgets/stock_detail_view.dart';
 import '../widgets/watchlist_item_form_sheet.dart';
 
@@ -23,14 +25,18 @@ class StockDetailPage extends StatefulWidget {
 }
 
 class _StockDetailPageState extends State<StockDetailPage> {
+  static const _technicalAnalysisService = TechnicalAnalysisService();
+
   late WatchlistItemViewData _item = widget.item;
   late Future<StockAnalysisSnapshot> _analysisSnapshotFuture;
+  late Future<TechnicalSignal?> _technicalSignalFuture;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     _analysisSnapshotFuture = _loadAnalysisSnapshot();
+    _technicalSignalFuture = _loadTechnicalSignal();
   }
 
   Future<StockAnalysisSnapshot> _loadAnalysisSnapshot() {
@@ -41,7 +47,17 @@ class _StockDetailPageState extends State<StockDetailPage> {
     );
   }
 
-  WatchlistItemViewData _withAveragePurchasePrice(double? averagePurchasePrice) {
+  Future<TechnicalSignal?> _loadTechnicalSignal() async {
+    final candles = await widget.backendGateway.getStockDailyCandles(
+      stockSymbol: _item.stockSymbol,
+      market: _item.market,
+    );
+    return _technicalAnalysisService.calculateSignal(candles);
+  }
+
+  WatchlistItemViewData _withAveragePurchasePrice(
+    double? averagePurchasePrice,
+  ) {
     return WatchlistItemViewData(
       stockSymbol: _item.stockSymbol,
       stockName: _item.stockName,
@@ -92,6 +108,7 @@ class _StockDetailPageState extends State<StockDetailPage> {
       setState(() {
         _item = _withAveragePurchasePrice(request.averagePurchasePrice);
         _analysisSnapshotFuture = _loadAnalysisSnapshot();
+        _technicalSignalFuture = _loadTechnicalSignal();
       });
 
       await widget.onChanged?.call();
@@ -109,6 +126,7 @@ class _StockDetailPageState extends State<StockDetailPage> {
     return StockDetailView(
       item: _item,
       analysisSnapshotFuture: _analysisSnapshotFuture,
+      technicalSignalFuture: _technicalSignalFuture,
       isSaving: _isSaving,
       onEdit: _editWatchlistItem,
     );
