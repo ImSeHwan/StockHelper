@@ -322,11 +322,11 @@ class TechnicalAnalysisService {
   }
 
   String _resolveSignal({required int buyScore, required int sellScore}) {
-    if (buyScore >= 4 && buyScore >= sellScore + 2) {
+    if (buyScore >= 3 && buyScore >= sellScore + 2) {
       return 'BUY';
     }
 
-    if (sellScore >= 4 && sellScore >= buyScore + 2) {
+    if (sellScore >= 3 && sellScore >= buyScore + 2) {
       return 'SELL';
     }
 

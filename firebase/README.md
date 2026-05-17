@@ -22,7 +22,9 @@ firebase emulators:start
 - `getStockNewsCallable`: callable variant of the stock news lookup.
 - `getStockAnalysisSnapshot`: callable function for KIS-derived analysis snapshots.
 - `getStockDailyCandles`: callable function for daily candle data.
+- `getCurrentStockRecommendations`: callable function for the latest stored Top 10 recommendations.
 - `searchStocks`: callable function for stock search.
+- `runStockRecommendationSweep`: scheduled function entry point for the daily recommendation sweep.
 - `runPriceAlertSweep`: scheduled function entry point for price tracking and alerts.
 - `ensureCurrentUserProfile`, `listCurrentUserWatchlist`, `listCurrentUserWatchlistWithQuotes`, `upsertCurrentUserWatchlistItem`, `deleteCurrentUserWatchlistItem`, `getCurrentUserAlertSettings`, `updateCurrentUserAlertSettings`, `registerCurrentDeviceToken`: user watchlist and alert management callables.
-- The price alert sweep logic is split into a job file and pure logic helpers for testing.
+- The price alert sweep and recommendation sweep logic are split into job files and pure logic helpers for testing.

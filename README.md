@@ -1,6 +1,6 @@
 # StockHelper
 
-StockHelper는 Flutter 기반의 주식 도우미 앱입니다. 관심 종목의 현재가, 최신 뉴스, 알림 설정, 가격 추적을 Firebase 백엔드와 연동해 제공합니다.
+StockHelper는 Flutter 기반의 주식 도우미 앱입니다. 관심 종목의 현재가, 최신 뉴스, 알림 설정, 가격 추적, 일봉 기반 추천 종목 Top 10을 Firebase 백엔드와 연동해 제공합니다.
 
 ## 현재 상태
 
@@ -8,6 +8,7 @@ StockHelper는 Flutter 기반의 주식 도우미 앱입니다. 관심 종목의
 - 종목 검색은 검색 버튼 기반 서버 검색 API를 사용합니다.
 - 뉴스 조회는 Firebase Functions를 통해 네이버 뉴스 API를 프록시합니다.
 - 가격 감시와 알림 판정은 서버 주기 작업에서 수행합니다.
+- 추천 종목 Top 10은 KOSPI 시총 상위 200개를 하루 1회 분석해 Firestore 최신 스냅샷으로 저장합니다.
 - 관심종목, 알림 설정, 디바이스 토큰은 Firestore에 저장합니다.
 - 백엔드 핵심 로직은 일부 순수 함수로 분리되어 단위 테스트가 추가되어 있습니다.
 
@@ -17,9 +18,13 @@ StockHelper는 Flutter 기반의 주식 도우미 앱입니다. 관심 종목의
 - 관심종목 추가/수정/삭제
 - 종목 상세 보기
 - 현재가 및 기본 시세 정보 표시
+- 추천 종목 Top 10 조회
+- 추천 근거 아코디언 상세 보기
+- 추천 탭과 상세 화면의 기술적 신호 임계값 통일
 - 종목 뉴스 조회
 - 알림 설정 변경
 - 가격 조건 충족 시 푸시 알림 수신
+- 네트워크 오류 시 탭별 재시도 UI 제공
 
 ## 기술 스택
 
@@ -122,7 +127,9 @@ firebase deploy --only firestore:indexes
 - `getStockNewsCallable`
 - `getStockAnalysisSnapshot`
 - `getStockDailyCandles`
+- `getCurrentStockRecommendations`
 - `searchStocks`
+- `runStockRecommendationSweep`
 - `runPriceAlertSweep`
 - `ensureCurrentUserProfile`
 - `listCurrentUserWatchlist`
@@ -136,6 +143,7 @@ firebase deploy --only firestore:indexes
 ### 백엔드 원칙
 
 - 가격 알림은 사용자별이 아니라 전체 등록 종목 집합 기준으로 스케줄링합니다.
+- 추천 종목은 장 마감 후 배치 결과를 최신 1회분만 유지합니다.
 - Firestore는 검색엔진처럼 사용하지 않고, 검색어 캐시 저장소로만 사용합니다.
 - 외부 API 호출량은 KIS와 네이버 뉴스 한도를 고려해야 합니다.
 - 알림 중복 발송 방지는 반드시 유지합니다.
@@ -148,6 +156,7 @@ firebase deploy --only firestore:indexes
 - 관심종목 CRUD
 - 뉴스 캐시
 - 가격 알림 스케줄
+- 추천 종목 배치 및 추천 탭
 - 실제 푸시 수신 확인
 - 단위 테스트 기본 추가
 
@@ -170,4 +179,5 @@ firebase deploy --only firestore:indexes
 - [ ] 통합 테스트 확대
 - [ ] 최근 검색어 로컬 저장소 추가
 - [ ] 알림 수신 UX 보완
+- [ ] 추천 배치 수동 실행용 dev entry 추가
 - [ ] 운영 로그 정리
