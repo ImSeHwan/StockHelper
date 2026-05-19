@@ -8,7 +8,7 @@ import { buildAndSaveStockAnalysisSnapshot } from "../services/stockAnalysisSnap
 export const runStockAnalysisSnapshotSweep = onSchedule(
   {
     region: APP_REGION,
-    schedule: "0 8 * * 1-5",
+    schedule: "0 8,17 * * 1-5",
     timeZone: "Asia/Seoul",
     secrets: [KIS_APP_KEY, KIS_APP_SECRET],
   },

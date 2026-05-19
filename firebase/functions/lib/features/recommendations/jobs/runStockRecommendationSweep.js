@@ -7,7 +7,7 @@ const logger_1 = require("../../../core/logger/logger");
 const stockRecommendationService_1 = require("../services/stockRecommendationService");
 exports.runStockRecommendationSweep = (0, scheduler_1.onSchedule)({
     region: env_1.APP_REGION,
-    schedule: "0 18 * * 1-5",
+    schedule: "0 9,18 * * 1-5",
     timeZone: "Asia/Seoul",
     secrets: [env_1.KIS_APP_KEY, env_1.KIS_APP_SECRET],
 }, async () => {

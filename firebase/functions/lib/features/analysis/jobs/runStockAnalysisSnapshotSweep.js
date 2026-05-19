@@ -8,7 +8,7 @@ const alertSubscriptionRepository_1 = require("../../alerts/data/alertSubscripti
 const stockAnalysisSnapshotService_1 = require("../services/stockAnalysisSnapshotService");
 exports.runStockAnalysisSnapshotSweep = (0, scheduler_1.onSchedule)({
     region: env_1.APP_REGION,
-    schedule: "0 8 * * 1-5",
+    schedule: "0 8,17 * * 1-5",
     timeZone: "Asia/Seoul",
     secrets: [env_1.KIS_APP_KEY, env_1.KIS_APP_SECRET],
 }, async () => {

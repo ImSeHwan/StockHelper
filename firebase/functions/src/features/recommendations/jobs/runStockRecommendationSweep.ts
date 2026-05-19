@@ -7,7 +7,7 @@ import { buildAndSaveCurrentStockRecommendations } from "../services/stockRecomm
 export const runStockRecommendationSweep = onSchedule(
   {
     region: APP_REGION,
-    schedule: "0 18 * * 1-5",
+    schedule: "0 9,18 * * 1-5",
     timeZone: "Asia/Seoul",
     secrets: [KIS_APP_KEY, KIS_APP_SECRET],
   },
