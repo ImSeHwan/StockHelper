@@ -3,6 +3,10 @@ Secret.md
 .env
 .env.*
 
+# Firebase app configuration
+app/flutter_app/android/app/google-services.json
+app/flutter_app/ios/Runner/GoogleService-Info.plist
+
 # Firebase local state
 .firebase/
 firebase-debug.log
